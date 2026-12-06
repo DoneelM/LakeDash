@@ -58,8 +58,9 @@ project is developed against.
 - **A truncated result** (over `PORTAL_MAX_ROWS`) only allows actions on the rows that came back.
 - **One connection per request,** no pool. Fine for a team's worklist; a high-traffic page would need a pool.
 - **No undo or delete.** Reopen is the way back; the log keeps everything.
-- **Not verified on a deployed app yet.** The local tests run against Postgres 16, and `databricks bundle validate`
-  (CLI 1.14.1) accepts the generated resource, but the first deploy with `LAKEBASE_BRANCH` set is the real test.
+- **Verified on dev only.** The first deploy with `LAKEBASE_BRANCH` set (6 December 2026) attached the resource,
+  Databricks created the app's Postgres role, and a press from the page saved. Test and prod are untested until they
+  are promoted with their own branch variables.
 - **The deployer needs Can manage on the Lakebase project** to attach it to the app, which is more than deploying
   needs elsewhere. Grant it on the one project only.
 
