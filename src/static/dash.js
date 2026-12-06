@@ -135,6 +135,7 @@
     const buttons = document.querySelectorAll('.pn-refresh');
     const targets = loaded.map(([id, s]) => [id, s.request]);
     refreshPending = true;
+    if (dash.actions) dash.actions.reload();  // saved statuses can change between refreshes too (decision 0026)
     clearTimeout(refreshStatusTimer);
     buttons.forEach((button) => { button.disabled = true; });
     if (status) status.textContent = force ? 'Refreshing…' : 'Checking sources…';
@@ -670,7 +671,10 @@
       draws.define(String(name), spec);
     },
     setLink(name) { history.replaceState(null, '', name ? `#${name}` : location.pathname + location.search); },
-    refresh(id) { if (sets[id]) load(id, 'force'); },
+    refresh(id) {
+      if (sets[id]) load(id, 'force');
+      if (dash.actions && id === dash.actions.dataset) dash.actions.reload();
+    },
     refreshChanged() { return refreshLoaded(false); },
     refreshAll() { return refreshLoaded(true); },
     /* Ask Genie: dash.genieContext(() => ({ Period: 'Year to date', Region: 'North' })) tells Genie what the

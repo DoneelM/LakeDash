@@ -143,7 +143,7 @@ class Store:
         return [{**r, "created_at": _iso(r["created_at"])} for r in rows]
 
     def act(self, env: str, dashboard: str, actions: Actions, button: Button, item: str, actor: str,
-            note: str | None, expect_version: int | None) -> dict:
+            note: str | None, expect_version: int) -> dict:
         """Applies one button to one row in a single transaction. `expect_version` is the version the person saw
         (0 = no record yet); a different current version means someone else changed the row first: 409."""
         if button.note == "required" and not note:
@@ -156,7 +156,7 @@ class Store:
                 "WHERE env = %s AND dashboard = %s AND item = %s FOR UPDATE", (env, dashboard, item)).fetchone()
             current = _state_row(row) if row else {"status": actions.statuses[0], "owner": None, "note": None,
                                                    "version": 0, "updated_by": None, "updated_at": None}
-            if expect_version is not None and expect_version != current["version"]:
+            if expect_version != current["version"]:
                 raise ActionProblem("Someone else changed this just now. Check the latest and try again.", 409, current)
             status = button.status or current["status"]
             owner = actor if button.owner == "me" else None if button.owner == "clear" else current["owner"]

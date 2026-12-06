@@ -525,9 +525,9 @@ async def actions_run(request: Request, slug: str, button_id: str):
     try:
         item = actions.clean_item(body.get("item"))
         note = actions.clean_note(body.get("note"))
-        version = body.get("version")
-        if version is not None and (isinstance(version, bool) or not isinstance(version, int) or version < 0):
-            raise actions.ActionProblem("version must be the number the page last saw")
+        version = body.get("version")  # required: without it two people could overwrite each other
+        if isinstance(version, bool) or not isinstance(version, int) or version < 0:
+            raise actions.ActionProblem("version must be the number the page last saw (0 for a row nobody has acted on)")
         params = body.get("params") or {}
         if not isinstance(params, dict):
             raise actions.ActionProblem("params must be an object")

@@ -160,9 +160,9 @@ def test_store_enforces_note_rules(store, make_dashboard):
     s, env = store
     a = board(make_dashboard).actions
     with pytest.raises(actions.ActionProblem, match="needs a note"):
-        s.act(env, "worklist", a, a.buttons["done"], "T-1", "ana@example.com", None, None)
+        s.act(env, "worklist", a, a.buttons["done"], "T-1", "ana@example.com", None, 0)
     with pytest.raises(actions.ActionProblem, match="doesn't take a note"):
-        s.act(env, "worklist", a, a.buttons["quiet"], "T-1", "ana@example.com", "hi", None)
+        s.act(env, "worklist", a, a.buttons["quiet"], "T-1", "ana@example.com", "hi", 0)
 
 
 def test_store_keeps_environments_and_dashboards_apart(store, make_dashboard):
@@ -229,7 +229,7 @@ def test_act_records_the_signed_in_person(api):
 
 def test_act_refuses_a_row_outside_the_viewers_data(api):
     client, store, _ = api
-    r = client.post("/api/d/worklist/actions/take", json={"item": "T-999"}, headers=JSON)
+    r = client.post("/api/d/worklist/actions/take", json={"item": "T-999", "version": 0}, headers=JSON)
     assert r.status_code == 404 and not [c for c in store.calls if c[0] == "act"]
 
 
@@ -254,6 +254,14 @@ def test_unknown_button_and_bad_version(api):
     client, _, _ = api
     assert client.post("/api/d/worklist/actions/delete_all", json={"item": "T-1"}, headers=JSON).status_code == 404
     assert client.post("/api/d/worklist/actions/take", json={"item": "T-1", "version": "1"}, headers=JSON).status_code == 400
+
+
+def test_a_press_without_a_version_is_refused(api):
+    """Leaving the version out would skip the conflict check and let one person overwrite another's change."""
+    client, store, _ = api
+    for body in ({"item": "T-1"}, {"item": "T-1", "version": None}, {"item": "T-1", "version": -1}, {"item": "T-1", "version": True}):
+        assert client.post("/api/d/worklist/actions/take", json=body, headers=JSON).status_code == 400, body
+    assert not [c for c in store.calls if c[0] == "act"]
 
 
 def test_history_only_for_the_viewers_rows(api):
