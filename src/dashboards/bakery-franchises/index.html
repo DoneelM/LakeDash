@@ -103,7 +103,8 @@
   function select(row) {
     state.selected = row;
     document.getElementById('bf-clear').hidden = !row;
-    if (row) dash.setParams({ franchise_id: row.franchise_id });
+    // Cleared with the selection too: Ask Genie sends every SQL parameter that has a value.
+    dash.setParams({ franchise_id: row ? row.franchise_id : null });
     drawn.reviews = null;
     drawn.map = null;
     draw();
