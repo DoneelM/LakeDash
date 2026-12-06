@@ -51,3 +51,18 @@ datasets:
     cache: shared
     cache_ttl: 24h
     source: "Databricks sample data (samples.bakehouse.media_customer_reviews), reviews from 20 to 31 May 2024."
+# Ask Genie: the "LakeDash: Bakery Franchises" space reads sales_transactions, sales_franchises and
+# media_customer_reviews (no customer table) with cardNumber hidden, and uses this page's definitions of revenue,
+# transactions and average basket. Every environment shares one workspace, so one space serves all three.
+genie:
+  space_id: {dev: "01f1f15399ee117bbaaadf13dd8b4218", test: "01f1f15399ee117bbaaadf13dd8b4218", prod: "01f1f15399ee117bbaaadf13dd8b4218"}
+  sample_questions:
+    - Which franchise had the highest revenue, and how does it compare with the average franchise?
+    - Which products sell best in each country?
+    - How did daily revenue change over the sample period?
+    - Which payment methods are most common, by number of transactions?
+    - What do customers say in their reviews about the top three franchises?
+  about: >-
+    Sample bakery franchise sales from 1 to 17 May 2024 and customer reviews from 20 to 31 May 2024, in nine
+    countries. Revenue is the sum of totalPrice, shown with $; transactions are sales rows; average basket is
+    revenue per transaction.

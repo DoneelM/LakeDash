@@ -70,18 +70,22 @@ here keep the result sets small and show how `dash.setParams` reloads only the d
 - `libs: [leaflet]` and `kit.map`, with circles sized by a measure drawn on the map `kit.map` returns.
 - `kit.filters`, `kit.tiles`, `kit.table` (sort, CSV, keyboard row pick), `kit.bars`, `kit.line`, `kit.ready`.
 - `data-source` attributes, so each section shows its own loading and refreshing state.
-- `dash.genieContext`, ready for when a Genie space is added.
+- `dash.genieContext`: the country filter and the picked franchise go to Genie with each question.
 
-## Adding Ask Genie
+## Ask Genie
 
-There is no `genie:` block because Genie needs a space. To add one, create a Genie space over the four
-`samples.bakehouse` sales and review tables (no customer table), then add to `dashboard.yml`:
+The "Ask Genie" button opens a panel beside the dashboard, backed by the Genie space "LakeDash: Bakery
+Franchises" (`genie:` in `dashboard.yml`; one space for every environment, as they share one workspace). The space:
 
-```yaml
-genie:
-  space_id: {dev: "<32-character id from the space URL>"}
-  sample_questions: ["Which product sells best in Japan?", "Which franchises had no sales on 17 May?"]
-  about: Sample bakery franchise sales from 1 to 17 May 2024 and customer reviews from late May 2024.
-```
+- reads `sales_transactions`, `sales_franchises` and `media_customer_reviews`, and not the customer table;
+- hides `cardNumber` from Genie (a column setting in the space), so it can't select or show card numbers;
+- carries this page's definitions: revenue is `SUM(totalPrice)`, transactions are rows, average basket is revenue
+  per transaction, a day is `TO_DATE(dateTime)`.
 
-The page already tells Genie the country filter and the picked franchise through `dash.genieContext`.
+Checked on 6 Dec 2026: all franchises, $66,471 from 3,333 transactions (the dashboard's tiles); with Country = Japan
+sent as the dashboard filter, $21,591 from 1,387 transactions (the tiles with Japan picked). Asked for card numbers,
+it answers that the column doesn't exist.
+
+Viewers need `CAN RUN` on the space (its Share dialog, usually the `lakedash-users` group) as well as `SELECT` on
+`samples.bakehouse`; see docs/OPERATIONS.md "Ask Genie".
+
