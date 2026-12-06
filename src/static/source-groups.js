@@ -32,5 +32,5 @@
 
   const api = { groupSourceTables, span };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else window.LakeBoardSourceGroups = api;
+  else window.LakeDashSourceGroups = api;
 })();

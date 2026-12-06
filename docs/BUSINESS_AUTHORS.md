@@ -1,6 +1,6 @@
 # Build your own dashboard
 
-You can describe a dashboard to a coding agent and have it build a LakeBoard folder. Use Claude Code, Codex,
+You can describe a dashboard to a coding agent and have it build a LakeDash folder. Use Claude Code, Codex,
 Cursor or another agent that can write files. If your agent has an approved Databricks Genie One MCP connection,
 use it to explore the data and clarify business metrics before building.
 
@@ -19,7 +19,7 @@ customer or margin.
 
 Databricks Genie One MCP supports data discovery, business questions and SQL generation across the data you
 can access. Your data team can use the [Databricks connection guide](https://docs.databricks.com/aws/en/agents/mcp-tools/genie-mcp)
-to configure it. This authoring connection is separate from the optional Ask Genie bar inside a hosted dashboard,
+to configure it. This authoring connection is separate from the optional Ask Genie panel inside a hosted dashboard,
 which uses a curated Genie agent configured by the data team.
 
 ## Keep the SQL, not the question
@@ -39,7 +39,7 @@ There are two routes:
    must carry its SQL**, not a Genie question. Paste the SQL from Genie's "Show code" into the artifact. The
    [import route](AUTHORING.md#importing-a-claude-dashboard) can then bring its SQL across unchanged.
 
-## Give the agent the LakeBoard instructions
+## Give the agent the LakeDash instructions
 
 Open the repository in your coding tool. If you cannot access it, ask the data team for `AGENTS.md`,
 `docs/DASHBOARD_WORKFLOW.md`, `docs/AUTHORING.md` and the City Trips example folder. A Power BI migration
@@ -48,7 +48,7 @@ also needs `docs/MIGRATION.md`. The agent needs the files themselves, not just t
 Use this prompt, replacing the bracketed details:
 
 ```text
-Build a LakeBoard dashboard following AGENTS.md and docs/DASHBOARD_WORKFLOW.md.
+Build a LakeDash dashboard following AGENTS.md and docs/DASHBOARD_WORKFLOW.md.
 Use docs/AUTHORING.md for the supported APIs and City Trips as the example.
 
 Question to answer: [business question and audience]
@@ -60,7 +60,7 @@ Design reference: [optional screenshot or sketch]
 
 Use the connected Databricks Genie One MCP tools, if available, to clarify sources and metric definitions.
 Keep every query as SQL in sql/; never make the page ask Genie for its numbers.
-Ask me about missing business definitions. Use LakeBoard's existing kit and theme.
+Ask me about missing business definitions. Use LakeDash's existing kit and theme.
 Return a dashboard folder with dashboard.yml, index.html, sql files and README.md.
 Include the checks you ran and anything the data team still needs to verify.
 ```
@@ -97,7 +97,7 @@ figures with a trusted report or agreed examples. A convincing preview still nee
 6. **Check it:** `python scripts/check.py --static`, then `python -m pytest -q`. Both must pass.
 7. **Write the dashboard's `README.md`:** what it replaces, who owns it, what each dataset is, and a reconciliation
    of its numbers against a trusted report (same period, side by side, differences explained).
-8. **Commit, push and open a pull request** using the template: into `develop` for a team that deploys LakeBoard
+8. **Commit, push and open a pull request** using the template: into `develop` for a team that deploys LakeDash
    through `develop`, `release` and `main` ([PROMOTION.md](PROMOTION.md)), whether on GitHub or Azure DevOps.
    Link the issue or work item if there is one.
 9. **The data team reviews it** and promotes it. You sign off the numbers in the test environment.
@@ -129,7 +129,7 @@ approved file-sharing process. Include the source and metric definitions, intend
 verification results in its README. Do not include credentials or downloaded business data in the folder.
 
 The data team checks the folder, access settings and figures, adds it under `src/dashboards/<slug>/`, and follows
-the normal review and release process. LakeBoard discovers valid folders automatically and adds them to the
+the normal review and release process. LakeDash discovers valid folders automatically and adds them to the
 configured navigation section; no separate application is required.
 
 A preview link alone is not a deployable dashboard. The hosting format and the acceptance checks are the same

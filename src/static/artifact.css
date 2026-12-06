@@ -1,9 +1,9 @@
 /* Claude Dashboard artifact pages (`page: artifact`; decision 0011). Loaded only for those pages, after shell.css.
  *
  * An artifact relies on a fixed set of design tokens. The colour tokens (--color-*, --cds-chart-*, --cds-surface-*,
- * --cds-border, --cds-shadow-popover, --cds-text-secondary, --font-anthropic-*) are LakeBoard's own values, set in
+ * --cds-border, --cds-shadow-popover, --cds-text-secondary, --font-anthropic-*) are LakeDash's own values, set in
  * the theme block at the top of shell.css, so they follow the portal's brand and dark mode. The type, spacing and
- * motion tokens below don't change with the theme. These are LakeBoard's definitions, mapped to its own look. */
+ * motion tokens below don't change with the theme. These are LakeDash's definitions, mapped to its own look. */
 :root {
   --cds-font-size-caption: 12px;
   --cds-font-size-body: 14px;

@@ -1,4 +1,4 @@
-"""Check the active LakeBoard deployment's health and Databricks security scan (read-only)."""
+"""Check the active LakeDash deployment's health and Databricks security scan (read-only)."""
 import argparse
 from urllib.parse import urlsplit
 

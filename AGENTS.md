@@ -1,6 +1,6 @@
 # Instructions for AI coding tools (Claude Code, Codex, Cursor and others)
 
-LakeBoard: one Databricks App hosting many dashboards under `src/dashboards/`.
+LakeDash: one Databricks App hosting many dashboards under `src/dashboards/`.
 
 ## Read what the task needs, not everything
 
@@ -64,3 +64,4 @@ skills and instruction files should link to the shared workflow rather than dupl
 | Record a data-team review (a person, after reading the page and shared SQL) | `python scripts/approve.py <slug> --write` |
 | Show app grants | `python scripts/grant_app_access.py --env <env> --profile <profile> --warehouse <id>` (prints; `--apply` is for a person) |
 | Power BI usage | `python scripts/powerbi_usage.py --days 28` |
+| Query review (read-only, from `system.query.history`) | `python scripts/query_review.py --env prod --profile <profile> --warehouse <id> --days 14 --out usage/query-review-<date>.md` |

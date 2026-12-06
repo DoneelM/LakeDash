@@ -33,7 +33,8 @@ GENIE_MAX_SAMPLE_LEN = 200
 GENIE_MAX_ABOUT_LEN = 600
 GROUP_MAX_LEN = 40  # `group:` on a dashboard: the sub-menu heading in the left navigation
 SOURCE_MAX_LEN = 200  # `source:` on a dataset: a short note on how its source tables are built
-PAGE_KINDS = ("lakeboard", "artifact")  # `page:`; artifact = a Claude Dashboard artifact, run as-is (decision 0011)
+PAGE_KINDS = ("lakedash", "artifact")  # `page:`; artifact = a Claude Dashboard artifact, run as-is (decision 0011)
+PAGE_ALIASES = {"lakeboard": "lakedash"}  # the name before the rename (decision 0025): older folders keep loading
 STATUSES = ("live", "draft")  # `status:`; draft = only drafts_groups and the dashboard's groups see it
 # Files a `page: artifact` dashboard may keep in assets/: scripts, styles, images and fonts. Nothing else is served.
 ASSET_TYPES = {
@@ -227,7 +228,7 @@ class Dashboard:
     replaces: str = ""
     errors: list[str] = field(default_factory=list)
     genie: Genie | None = None
-    page_kind: str = "lakeboard"  # `page:` lakeboard (default) or artifact
+    page_kind: str = "lakedash"  # `page:` lakedash (default) or artifact
     status: str = "live"  # `status:` live (default) or draft
     assets: dict[str, Path] = field(default_factory=dict)  # page: artifact only; name -> file in assets/
     warnings: list[str] = field(default_factory=list)  # reported by check.py; they don't stop the dashboard loading
@@ -355,7 +356,8 @@ def load_dashboard(folder: Path, env: str | None = None, approvals: Approvals | 
     page = page_path.read_text(encoding="utf-8") if page_path.is_file() else ""
     if not page:
         errors.append("index.html is missing")
-    page_kind = manifest.get("page", "lakeboard")
+    page_kind = manifest.get("page", "lakedash")
+    page_kind = PAGE_ALIASES.get(page_kind, page_kind)
     if page_kind not in PAGE_KINDS:
         errors.append(f"page must be one of {list(PAGE_KINDS)}")
     status = manifest.get("status", "live")
@@ -407,7 +409,7 @@ def load_dashboard(folder: Path, env: str | None = None, approvals: Approvals | 
         owner=manifest.get("owner", ""), groups=list(manifest.get("groups") or []), order=int(manifest.get("order", 100)),
         datasets=datasets, params=params, page=page, path=folder, section=section, group=group, environments=envs, libs=libs,
         replaces=str(manifest.get("replaces", "")), errors=errors, genie=genie,
-        page_kind=page_kind if page_kind in PAGE_KINDS else "lakeboard",
+        page_kind=page_kind if page_kind in PAGE_KINDS else "lakedash",
         status=status if status in STATUSES else "draft",  # an unreadable status is treated as the safer one
         assets=assets, warnings=warnings, unreviewed=unreviewed,
     )

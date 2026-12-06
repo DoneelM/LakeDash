@@ -86,7 +86,8 @@ class SharedAccess:
                 return
             try:
                 # The newline matters when the dataset ends in a -- comment.
-                data.run_sql(client, f"SELECT * FROM (\n{ds.sql}\n) AS lakeboard_access LIMIT 0", params)
+                data.run_sql(client, f"SELECT * FROM (\n{ds.sql}\n) AS lakedash_access LIMIT 0", params,
+                             tag=f"access:{dashboard.slug}/{ds.id}")  # labelled in query history (decision 0023)
             except (PermissionDenied, data.QueryError) as exc:
                 code = str(getattr(exc, "code", "") or "").upper()
                 denied = isinstance(exc, PermissionDenied) or code == "PERMISSION_DENIED" or any(

@@ -117,6 +117,45 @@ def test_prune_keeps_locks_for_cached_and_in_flight_keys(clock, caches):
     assert data._locks == {"cached": cached, "busy": busy}
 
 
+def test_prune_holds_writers_off_while_it_sweeps(clock, caches):
+    """prune() used to iterate a lock-free list(_cache.items()) snapshot. On Python 3.11 a garbage collection can run
+    while that list is built (3.12 and later only collect between bytecodes); if it runs Python code, another thread
+    gets the GIL, and a fetch() inserting then broke the loop with "dictionary changed size during iteration".
+    This forces that switch: a gc callback sleeps, releasing the GIL, while a writer thread inserts through the same
+    _store() that fetch() uses."""
+    import gc
+    import threading
+    import time
+
+    for i in range(5000):  # expired, so prune has plenty to drop
+        data._cache[f"old-{i}"] = (clock[0] - 7200, clock[0] - 7200, {})
+    stop, wrote = threading.Event(), []
+
+    def writer():
+        while not stop.is_set():
+            data._store(f"new-{len(wrote)}", (clock[0] + 60, clock[0], {}))
+            wrote.append(1)
+
+    def let_the_writer_run(phase, info):
+        if phase == "start":
+            time.sleep(0.0005)
+
+    threshold = gc.get_threshold()
+    thread = threading.Thread(target=writer)
+    thread.start()
+    gc.callbacks.append(let_the_writer_run)
+    gc.set_threshold(10)
+    try:
+        for _ in range(20):
+            data.prune()
+    finally:
+        gc.callbacks.remove(let_the_writer_run)
+        gc.set_threshold(*threshold)
+        stop.set()
+        thread.join()
+    assert wrote and not any(k.startswith("old-") for k in data._cache)
+
+
 def test_held_retries_when_prune_drops_the_lock_before_acquire(monkeypatch, clock, caches):
     real, calls = data._lock, []
 
@@ -158,7 +197,7 @@ def test_no_host_and_no_portal_env_is_prod(hosts, monkeypatch):
 
 @pytest.mark.parametrize("host", [None, "   "])
 def test_deployed_with_blank_host_raises(hosts, monkeypatch, host):
-    monkeypatch.setenv("DATABRICKS_APP_NAME", "lakeboard")
+    monkeypatch.setenv("DATABRICKS_APP_NAME", "lakedash")
     if host is not None:
         monkeypatch.setenv("DATABRICKS_HOST", host)
     with pytest.raises(ValueError, match="DATABRICKS_HOST is empty in a deployed app"):
@@ -166,7 +205,7 @@ def test_deployed_with_blank_host_raises(hosts, monkeypatch, host):
 
 
 def test_portal_env_wins_when_deployed_with_blank_host(hosts, monkeypatch):
-    monkeypatch.setenv("DATABRICKS_APP_NAME", "lakeboard")
+    monkeypatch.setenv("DATABRICKS_APP_NAME", "lakedash")
     monkeypatch.setenv("PORTAL_ENV", "dev")
     assert settings.current_env() == "dev"
 

@@ -21,12 +21,13 @@ def board(ds):
 
 def test_shared_check_binds_full_query_and_isolates_viewers_and_sql(monkeypatch):
     ds, guard, calls = dataset(), access.SharedAccess(), []
-    monkeypatch.setattr(data, "run_sql", lambda c, sql, p: calls.append((c, sql, p)))
+    monkeypatch.setattr(data, "run_sql", lambda c, sql, p, **kw: calls.append((c, sql, p, kw)))
     guard.check(board(ds), ds, "reader", "u1", {})
     guard.check(board(ds), ds, "reader", "u1", {})
     assert len(calls) == 1 and calls[0][0] == "reader"
-    assert calls[0][1].endswith("-- end\n) AS lakeboard_access LIMIT 0")
+    assert calls[0][1].endswith("-- end\n) AS lakedash_access LIMIT 0")
     assert (calls[0][2][0].type, calls[0][2][0].value) == ("INT", "1")
+    assert calls[0][3] == {"tag": "access:test/x"}  # labelled in query history (decision 0023)
     guard.check(board(ds), ds, "reader", "u2", {})
     ds.sql += "\n "
     guard.check(board(ds), ds, "reader", "u1", {})
@@ -35,7 +36,7 @@ def test_shared_check_binds_full_query_and_isolates_viewers_and_sql(monkeypatch)
 
 def test_filter_change_reuses_decision_but_parameter_type_does_not(monkeypatch):
     ds, guard, calls = dataset(), access.SharedAccess(), []
-    monkeypatch.setattr(data, "run_sql", lambda *a: calls.append(a[2][0].value))
+    monkeypatch.setattr(data, "run_sql", lambda *a, **kw: calls.append(a[2][0].value))
     for value in ("1", "2", "3", ""):
         guard.check(board(ds), ds, None, "u", {"id": value})
     assert calls == ["1"]
@@ -52,7 +53,7 @@ def test_identifier_parameters_still_key_by_value(monkeypatch):
     d = SimpleNamespace(slug="test", datasets={"x": ds}, params={
         "tbl": {"type": "STRING", "default": "lineitem"}, "id": {"type": "INT", "default": "1"}})
     guard, calls = access.SharedAccess(), []
-    monkeypatch.setattr(data, "run_sql", lambda *a: calls.append(1))
+    monkeypatch.setattr(data, "run_sql", lambda *a, **kw: calls.append(1))
     guard.check(d, ds, None, "u", {"id": "1"})
     guard.check(d, ds, None, "u", {"id": "2"})
     assert len(calls) == 1
@@ -80,7 +81,7 @@ def test_naming_params_finds_parameters_that_choose_objects(sql, expected):
 def test_not_found_is_remembered_as_denial_for_the_denial_period(monkeypatch, message):
     ds, guard, calls, clock = dataset(), access.SharedAccess(), [], [100.0]
     monkeypatch.setattr(access.time, "monotonic", lambda: clock[0])
-    def run(*args):
+    def run(*args, **kw):
         calls.append(1)
         raise data.QueryError(message, "BAD_REQUEST")
     monkeypatch.setattr(data, "run_sql", run)
@@ -101,7 +102,7 @@ def test_not_found_is_remembered_as_denial_for_the_denial_period(monkeypatch, me
 ])
 def test_other_query_errors_are_not_remembered(monkeypatch, message):
     ds, guard, calls = dataset(), access.SharedAccess(), []
-    def run(*args):
+    def run(*args, **kw):
         calls.append(1)
         raise data.QueryError(message, "BAD_REQUEST")
     monkeypatch.setattr(data, "run_sql", run)
@@ -114,7 +115,7 @@ def test_other_query_errors_are_not_remembered(monkeypatch, message):
 def test_allowed_check_expires_and_revocation_is_denied(monkeypatch):
     ds, guard, calls, clock = dataset(), access.SharedAccess(), [], [100.0]
     monkeypatch.setattr(access.time, "monotonic", lambda: clock[0])
-    def run(*args):
+    def run(*args, **kw):
         calls.append(1)
         if len(calls) > 1:
             raise PermissionDenied("private workspace error")
@@ -140,7 +141,7 @@ def test_allowed_check_expires_and_revocation_is_denied(monkeypatch):
 ])
 def test_probe_errors_fail_closed_without_leaking_backend_details(monkeypatch, failure, expected):
     ds, guard, calls = dataset(), access.SharedAccess(), []
-    def run(*args):
+    def run(*args, **kw):
         calls.append(1)
         raise failure
     monkeypatch.setattr(data, "run_sql", run)
@@ -154,7 +155,7 @@ def test_probe_errors_fail_closed_without_leaking_backend_details(monkeypatch, f
 def test_concurrent_requests_coalesce_and_cache_is_bounded(monkeypatch):
     ds, guard, calls = dataset(), access.SharedAccess(), []
     guard.MAX_ENTRIES = 2
-    monkeypatch.setattr(data, "run_sql", lambda *args: calls.append(1))
+    monkeypatch.setattr(data, "run_sql", lambda *args, **kw: calls.append(1))
     with ThreadPoolExecutor(max_workers=8) as pool:
         list(pool.map(lambda _: guard.check(board(ds), ds, None, "u", {}), range(20)))
     assert len(calls) == 1
@@ -171,7 +172,7 @@ def test_route_refuses_cache_hit_and_refresh_before_fetch(monkeypatch):
     monkeypatch.setattr(app, "board_for", lambda *a: (board(ds), User("reader", "reader@example.com", frozenset(), None)))
     guard = access.SharedAccess()
     monkeypatch.setattr(access, "SHARED_ACCESS", guard)
-    monkeypatch.setattr(data, "run_sql", lambda *a: (_ for _ in ()).throw(PermissionDenied("denied")))
+    monkeypatch.setattr(data, "run_sql", lambda *a, **kw: (_ for _ in ()).throw(PermissionDenied("denied")))
     monkeypatch.setattr(data, "fetch", lambda *a: pytest.fail("must not consult the shared result cache"))
     client = TestClient(app.app)
     for suffix in ("", "?refresh=1"):
@@ -204,7 +205,7 @@ def test_failed_dataset_query_logs_statement_without_sql_or_values(monkeypatch, 
 def test_non_shared_modes_do_not_probe(monkeypatch, auth, shared, todo):
     ds = dataset()
     ds.auth, ds.shared, ds.todo = auth, shared, todo
-    monkeypatch.setattr(data, "run_sql", lambda *a: pytest.fail("no probe in this mode"))
+    monkeypatch.setattr(data, "run_sql", lambda *a, **kw: pytest.fail("no probe in this mode"))
     access.SharedAccess().check(board(ds), ds, None, "u", {})
 
 

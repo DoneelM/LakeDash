@@ -10,13 +10,13 @@ ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts/deploy_bundle.sh"
 
 # What `bundle deploy` printed in the real failure (GitHub Actions, CLI 1.14.1), with the workspace host left out.
-ALREADY_EXISTS = """Uploading bundle files to /Workspace/Users/***/.bundle/lakeboard/dev/files...
-Error: cannot create resources.apps.portal: Failed to create app lakeboard-dev. An app with the same name already exists.
+ALREADY_EXISTS = """Uploading bundle files to /Workspace/Users/***/.bundle/lakedash/dev/files...
+Error: cannot create resources.apps.portal: Failed to create app lakedash-dev. An app with the same name already exists.
 
 Endpoint: POST https://example.cloud.databricks.com/api/2.0/apps?no_compute=true
 HTTP Status: 409 Conflict
 API error_code: ALREADY_EXISTS
-API message: Failed to create app lakeboard-dev. An app with the same name already exists.
+API message: Failed to create app lakedash-dev. An app with the same name already exists.
 
 Error: cannot create resources.apps.portal.permissions: dependency failed: resources.apps.portal
 """
@@ -31,7 +31,7 @@ case "$1 $2" in
     cat "$FAKE_DIR/deploy.$n.out" 2>/dev/null
     exit "$(cat "$FAKE_DIR/deploy.$n.rc" 2>/dev/null || echo 0)" ;;
   "bundle validate")
-    echo '{"resources": {"apps": {"portal": {"name": "lakeboard-dev"}}}}' ;;
+    echo '{"resources": {"apps": {"portal": {"name": "lakedash-dev"}}}}' ;;
   "bundle deployment")
     exit "$(cat "$FAKE_DIR/bind.rc" 2>/dev/null || echo 0)" ;;
 esac
@@ -67,7 +67,7 @@ def test_an_existing_app_is_bound_then_updated(tmp_path):
     assert r.returncode == 0
     assert calls == ["bundle deploy -t dev",
                      "bundle validate -t dev -o json",
-                     "bundle deployment bind portal lakeboard-dev -t dev --auto-approve",
+                     "bundle deployment bind portal lakedash-dev -t dev --auto-approve",
                      "bundle deploy -t dev"]
     assert "ALREADY_EXISTS" in r.stdout   # the first failure stays visible in the log
 
@@ -90,7 +90,7 @@ def test_a_bind_that_fails_says_what_permission_is_missing(tmp_path):
     r, calls = deploy(tmp_path, [(1, ALREADY_EXISTS)], bind_rc=1)
     assert r.returncode == 1 and calls[-1].startswith("bundle deployment bind")
     assert calls.count("bundle deploy -t dev") == 1
-    assert "CAN MANAGE" in r.stderr and "lakeboard-dev" in r.stderr
+    assert "CAN MANAGE" in r.stderr and "lakedash-dev" in r.stderr
 
 
 def test_a_second_deploy_that_fails_fails_the_step(tmp_path):

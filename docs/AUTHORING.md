@@ -59,8 +59,8 @@ datasets:
     background: false             # optional, with auth: app; load on demand once the result has expired, not kept refreshed
     groups: []                    # optional; restrict just this dataset to some workspace groups
     source: "Rebuilt by the nightly trips job at 02:00 UTC"   # optional; see below
-genie:                            # optional; adds the "Ask Genie" bar. See "Ask Genie" below
-  space_id: {prod: "0123456789abcdef0123456789abcdef"}   # per environment; no id there = no bar there
+genie:                            # optional; adds the "Ask Genie" button. See "Ask Genie" below
+  space_id: {prod: "0123456789abcdef0123456789abcdef"}   # per environment; no id there = no button there
   sample_questions: ["Which pickup ZIP codes had the highest average fare?"]   # up to 5
   about: One or two sentences telling Genie what this dashboard shows.
 ```
@@ -84,6 +84,10 @@ source tables last changed is found automatically; don't put times that change i
 - Use `:name` for filter values and declare each one under `params`. Never build SQL from text in the page.
 - Aggregate in SQL to the grain the page needs. Aim for under 100,000 rows; the hard limit is 500,000.
 - Queries run as the person viewing the page, so they only return what that person may see in Unity Catalog.
+- When LakeDash runs a file it puts a comment line in front of it, `/* lakedash:<slug>/<dataset> <env> */`, so
+  Databricks Query History shows which dataset a run came from. The file itself is unchanged and there is nothing
+  to add. A leading `--` comment saying what the query returns helps the query review match runs from before the tag
+  ([OPERATIONS.md](OPERATIONS.md#profile-a-slow-dataset), decision 0023).
 
 ## 4. The page (`index.html`)
 
@@ -111,16 +115,20 @@ dashboard's own content. Two libraries are always available:
 | `kit.h('div', {class: 'x'}, 'text', child)` | Builds an element. Values are always inserted as text, never as HTML |
 | `kit.ready(el, ...datasets)` | Shows "Loading…" or the error in `el` and returns `false` until every dataset is ready |
 | `kit.filters(el, specs, onChange)` | Filter bar: `select`, `multi`, `date`, `search`. Returns `{values(), set(id, v), options(id, list)}` |
-| `kit.tiles(el, [{label, value, note, tone}])` | KPI tiles |
+| `kit.tiles(el, [{label, value, note, tone, spark}])` | KPI tiles. The number in `value` counts up when it changes. `spark: [numbers]` draws a small trend under it |
+| `kit.insight(el, {eyebrow, title, body, tone, stats: [{value, label}]})` | A headline banner: the one thing the data says. Write the title from the data, so it stays true for any filter |
 | `kit.table(el, {columns, rows, csv: 'file-name', onRow})` | Sortable table with a row count and CSV download |
-| `kit.bars(el, {rows, label, value, fmt})` | Ranked horizontal bars |
-| `kit.line(el, {rows, x, series: [{key, label}], fmt})` | Lines over time |
+| `kit.bars(el, {rows, label, value, fmt, color(row)})` | Ranked horizontal bars that grow to their new length when the values change |
+| `kit.line(el, {rows, x, series: [{key, label, color, dash}], fmt, area, band, marks, spans, tip, xType})` | Lines over time (`x` as `yyyy-MM`, `yyyy-MM-dd` or `yyyy-MM-dd HH:mm`), or over numbers with `xType: 'number'` and `xFmt`. Hover shows every value at that point. `band: {low, high, label}` shades a range (a normal day, a target); `marks: [{x, label, note}]` labels events; `spans: [{from, to, label}]` shades a stretch of time; `tip(row)` adds lines to the tooltip. Lines draw in when the data changes |
+| `kit.tip(el)` | A tooltip for your own d3 charts: `.show(x, y, ...elements)` and `.hide()`, in pixels from `el`'s corner |
 | `kit.map(el, {tooltip(p), onClick(p), dark})` | Point map on OpenStreetMap (needs `libs: [leaflet]`). `.set(points, {lines})` takes `{lat, lon, color, label, …}`; a `label` draws a numbered pin, and `lines: [{path, color}]` draws routes |
 | `kit.colour(i)` | The i-th category colour |
 | `kit.csv(name, columns, rows)` | Download rows as CSV |
 | `kit.xlsx(name, sheets)` | Download an Excel file for people who edit and print it. `sheets: [{name, columns: [{key, label, width, link}], rows}]`. Returns a promise |
 
-CSS classes: `kit-page` (page padding), `kit-card`, `kit-grid`, `kit-btn`, `kit-sub`. Colours come from the theme
+CSS classes: `kit-page` (page padding), `kit-eyebrow` (small label above the title), `kit-card`, `kit-card-sub` (a line under a card's `h2`), `kit-grid`, `kit-btn`, `kit-sub`.
+Motion (counting numbers, drawing lines, growing bars, cards rising in) runs only when values change, never on a
+resize, and not at all for people whose system asks for reduced motion. Colours come from the theme
 variables at the top of `src/static/shell.css` (`--color-fg`, `--color-fg-muted`, `--color-bg`, `--color-panel`,
 `--color-border-line`, `--brand`, `--accent`, `--chart-1` to `--chart-8`), which switch between light and dark
 automatically. `dash.colors` holds the chart colours. `d3` (version 7) is available for custom charts.
@@ -154,13 +162,14 @@ dash.onData(() => {
 
 ### Ask Genie (optional)
 
-A dashboard can have an "Ask Genie about this dashboard…" bar at the bottom of the page. People type a question;
-a Genie space answers it with their own data access, and the panel shows the answer, a small table and the SQL.
+A dashboard can have an "Ask Genie" button (with a genie lamp) at the bottom right of the page. It opens a panel down
+the right-hand side, and the dashboard narrows to make room rather than being covered. People type a question; a Genie
+space answers it with their own data access, and the panel shows the answer, a small table and the SQL.
 
 1. **Find or build a Genie space** over the same views the dashboard reads. Whoever runs the portal usually owns them.
    The space id is the 32-character code in the space's URL.
 2. **Add the `genie:` block** to `dashboard.yml`. Put the id under each environment that has a space, in quotes.
-   An environment without an id shows no bar.
+   An environment without an id shows no button.
 3. **Write `about`** in one or two sentences: what the dashboard covers, and anything Genie would otherwise get
    wrong (which currency, which definition of a trip). It is sent to Genie with the first question.
 4. **Add 3 to 5 `sample_questions`** that the space can answer. They appear as buttons when the panel is empty.
@@ -171,6 +180,10 @@ a Genie space answers it with their own data access, and the panel shows the ans
    The function runs each time someone opens the panel or sends a question. Return a flat object of short
    label → text pairs (at most 20; labels under 40 characters, values under 200). Leave out empty filters.
    Declared SQL `params` are added for you.
+
+The shell fires a window `resize` event when the panel opens or closes, so `dash.onData` handlers run again and
+redraw at the new width (as when the navigation is hidden). A page that sizes something once on load and never
+again keeps its old width until the next redraw.
 
 Rules: `genie:` is refused on a dashboard with an `auth: app` dataset, because Genie answers as the viewer, who
 may not be able to read that data. The space must cover the dashboard's own views, or its numbers won't match.
@@ -244,7 +257,7 @@ its parameters (types taken from the defaults and the artifact's rules) and any 
 - Set `owner:` and `groups:`, delete the snapshots, and open the pull request. Ask the author before changing what
   the page shows.
 
-Artifact rules LakeBoard doesn't enforce (lists of allowed values, patterns) are noted in the SQL and `IMPORT.md`:
+Artifact rules LakeDash doesn't enforce (lists of allowed values, patterns) are noted in the SQL and `IMPORT.md`:
 parameters are bound with their type, so a value can't change the query, but any value of that type is accepted.
 ## Prototyping in another tool
 
@@ -264,7 +277,7 @@ To adapt an existing prototype:
   preview in another product does not prove hosting compatibility.
 
 Claude Dashboard artifacts were the original prototype source and may expose compatible `dash` calls. They
-still need the same checks and adaptation; they are not required to create or host a LakeBoard dashboard.
+still need the same checks and adaptation; they are not required to create or host a LakeDash dashboard.
 
 
 ## Shared access and result coverage

@@ -4,9 +4,9 @@ Each environment is one long-lived branch, deployed by CI to its own app.
 
 | Branch | Deploys to | Workspace | App | Catalog read (example) |
 |---|---|---|---|---|
-| `develop` | Dev | your dev workspace | `lakeboard-dev` | `main_dev` (and `samples`) |
-| `release` | Test | your test workspace | `lakeboard-test` | `main_test` (and `samples`) |
-| `main` | Prod | your prod workspace | `lakeboard` | `main_prod` (and `samples`) |
+| `develop` | Dev | your dev workspace | `lakedash-dev` | `main_dev` (and `samples`) |
+| `release` | Test | your test workspace | `lakedash-test` | `main_test` (and `samples`) |
+| `main` | Prod | your prod workspace | `lakedash` | `main_prod` (and `samples`) |
 
 The workspace hosts and warehouse ids are set per target in `databricks.yml`, and the hosts again under
 `environments:` in `src/environments.yml`. The catalog swap is set under `catalogs:` in the same file. All three
@@ -19,8 +19,8 @@ Two example pipelines do all three, so pick the one for your git host:
   the `DATABRICKS_WAREHOUSE_ID` variable from the GitHub environment (`dev`, `test` or `prod`). It writes the gitignored
   `databricks.local.yml` and `src/environments.local.yml` from them, so no workspace is committed.
 - **Azure DevOps:** `azure-pipelines.yml` with `pipelines/deploy-steps.yml`. It signs in through the
-  `databricks-service-connection` service connection and reads `DATABRICKS_HOST` from the `lakeboard-dev-vars`,
-  `lakeboard-test-vars` and `lakeboard-prod-vars` variable groups. All of these names are placeholders.
+  `databricks-service-connection` service connection and reads `DATABRICKS_HOST` from the `lakedash-dev-vars`,
+  `lakedash-test-vars` and `lakedash-prod-vars` variable groups. All of these names are placeholders.
 
 ## The steps for one change
 

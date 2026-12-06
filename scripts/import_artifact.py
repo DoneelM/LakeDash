@@ -1,4 +1,4 @@
-"""Turns a Claude Dashboard artifact (read with ArtifactData into a folder) into a LakeBoard draft dashboard.
+"""Turns a Claude Dashboard artifact (read with ArtifactData into a folder) into a LakeDash draft dashboard.
 
     python scripts/import_artifact.py --bundle <out_dir> --slug <slug> [--blobs <dir>] [--force]
 
@@ -43,7 +43,7 @@ TIMESTAMP_VALUE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}")
 UC_TABLE_RE = re.compile(r"`?\b([A-Za-z_][\w]*)`?\.`?([A-Za-z_][\w]*)`?\.`?([A-Za-z_][\w]*)\b`?")
 SQL_ARG_NAMES = ("query", "statement", "sql")
 # What the portal's `dash` provides: read from src/static/dash.js; this list if that can't be read.
-LAKEBOARD_DASH = {"data", "onData", "params", "setParams", "resetParams", "allowed", "refresh", "genieContext", "colors"}
+LAKEDASH_DASH = {"data", "onData", "params", "setParams", "resetParams", "allowed", "refresh", "genieContext", "colors"}
 _SCALE = ("xs", "sm", "md", "lg", "xl")
 # Tokens an artifact page may rely on until docs/decisions/0011 lists them; the theme in src/static/*.css is added.
 FALLBACK_TOKENS = {
@@ -117,7 +117,7 @@ def one_line(text) -> str:
 
 
 def infer_type(default, rule: dict | None) -> tuple[str, list[str]]:
-    """LakeBoard type for one artifact parameter, plus the rule parts LakeBoard does not enforce."""
+    """LakeDash type for one artifact parameter, plus the rule parts LakeDash does not enforce."""
     rule = rule if isinstance(rule, dict) else {}
     unenforced = []
     rtype = str(rule.get("type") or "").lower()
@@ -167,7 +167,7 @@ def build_params(defaults: dict, rules: dict[str, dict], used: set[str], warning
         spec: dict = {"type": ptype}
         if default is not None and default != "":
             if isinstance(default, str) and default.startswith("@"):
-                warnings.append(f"parameter {name}: default {default!r} left out (LakeBoard reserves @ for date tokens)")
+                warnings.append(f"parameter {name}: default {default!r} left out (LakeDash reserves @ for date tokens)")
             elif isinstance(default, (str, int, float, bool)):
                 spec["default"] = default
             else:
@@ -182,7 +182,7 @@ def build_params(defaults: dict, rules: dict[str, dict], used: set[str], warning
 # ---------------------------------------------------------------- SQL
 
 
-def to_lakeboard_sql(sql: str) -> tuple[str, list[str], list[str], list[str]]:
+def to_lakedash_sql(sql: str) -> tuple[str, list[str], list[str], list[str]]:
     """Replaces '{{x}}' and {{x}} with :x. Returns (sql, parameter names, notes, blanks that were not quoted)."""
     notes: list[str] = []
 
@@ -435,8 +435,8 @@ def portal_dash() -> set[str]:
         js = (REPO / "src" / "static" / "dash.js").read_text(encoding="utf-8")
         body = js[js.index("const dash = {"):js.index("window.dash = dash")]
     except (OSError, ValueError):
-        return set(LAKEBOARD_DASH)
-    return set(re.findall(r"^ {4}([A-Za-z_]\w*)\s*(?:\(|:)", body, re.M)) or set(LAKEBOARD_DASH)
+        return set(LAKEDASH_DASH)
+    return set(re.findall(r"^ {4}([A-Za-z_]\w*)\s*(?:\(|:)", body, re.M)) or set(LAKEDASH_DASH)
 
 
 def scan_page(page: str, assets: dict[str, str]) -> dict:
@@ -513,7 +513,7 @@ def stub_sql(r: DatasetResult, source_note: str, file: bool, foreign_sql: str | 
         lines += ["-- Until it is written the dataset is marked todo: true, and a local preview with PORTAL_PREVIEW_SNAPSHOTS=1",
                   f"-- shows snapshots/{r.id}.json instead."]
     else:
-        lines += ["-- The artifact read it through a connector LakeBoard can't use, so it needs a Unity Catalog source",
+        lines += ["-- The artifact read it through a connector LakeDash can't use, so it needs a Unity Catalog source",
                   "-- first (Lakehouse Federation or ingestion into a Databricks table). Until then it is marked todo: true."]
     lines += ["-- Read-only: one SELECT/WITH, tables as catalog.schema.table (prod catalog name), filter values as",
               "-- :name parameters declared in dashboard.yml.",
@@ -590,7 +590,7 @@ def import_bundle(bundle: Path, slug: str, blobs: Path | None = None, force: boo
                           kind="needs-sql", updated=" by ".join(str(x) for x in (upd.get("at"), upd.get("by")) if x))
         r.tables = tables_named(r.description)
         if not DATASET_RE.match(ds_id) or not SNAPSHOT_ID_RE.match(ds_id):
-            warnings.append(f"dataset id {ds_id!r} is not allowed in LakeBoard (letter or digit first, then letters, "
+            warnings.append(f"dataset id {ds_id!r} is not allowed in LakeDash (letter or digit first, then letters, "
                             "digits, _ and -); skipped")
             continue
         for k in ("schedule", "staleAfterHours"):
@@ -617,7 +617,7 @@ def import_bundle(bundle: Path, slug: str, blobs: Path | None = None, force: boo
             r.sql = stub_sql(r, r.detail, file=True)
             if ds_id in recovered:  # the scheduled task's SQL: a candidate, still todo until it reconciles
                 doc_name, routine = recovered[ds_id]
-                converted, names, lit_notes, _ = to_lakeboard_sql(routine)
+                converted, names, lit_notes, _ = to_lakedash_sql(routine)
                 used |= set(names)
                 r.notes += lit_notes
                 r.notes.append(f"SQL recovered from dash/{doc_name} (the artifact's refresh routine); the instruction "
@@ -625,7 +625,7 @@ def import_bundle(bundle: Path, slug: str, blobs: Path | None = None, force: boo
                 r.tables += [t for t in registry.tables_in(converted) if t not in r.tables]
                 problems = sql_problems(converted)
                 r.kind = "recovered-failed" if problems else "recovered"
-                r.notes += [f"fails LakeBoard's SQL rules: {p}" for p in problems]
+                r.notes += [f"fails LakeDash's SQL rules: {p}" for p in problems]
                 head = [f"-- {r.title}. Recovered from the artifact's dash/{doc_name} refresh routine ({today}).",
                         f"-- Reconcile with the snapshot (scripts/compare_snapshot.py --dataset {ds_id}) before removing "
                         "todo: true and snapshot: from dashboard.yml."]
@@ -649,7 +649,7 @@ def import_bundle(bundle: Path, slug: str, blobs: Path | None = None, force: boo
             else:
                 if not connector:
                     r.notes.append("no connector named (older form); assumed Databricks SQL, confirm with the author")
-                converted, names, lit_notes, bare = to_lakeboard_sql(sql)
+                converted, names, lit_notes, bare = to_lakedash_sql(sql)
                 used |= set(names)
                 r.notes += lit_notes
                 if bare and kind == "call":
@@ -669,7 +669,7 @@ def import_bundle(bundle: Path, slug: str, blobs: Path | None = None, force: boo
                     head.append(f"-- Artifact rules: {comment_safe(json.dumps(ds_rules, ensure_ascii=False))}")
                 problems = sql_problems(converted)
                 r.kind = "check-failed" if problems else "converted"
-                r.notes += [f"fails LakeBoard's SQL rules: {p}" for p in problems]
+                r.notes += [f"fails LakeDash's SQL rules: {p}" for p in problems]
                 r.sql = "\n".join(head) + "\n" + converted + "\n"
                 r.detail += f", SQL in argument {arg!r}"
         results.append(r)
@@ -677,7 +677,7 @@ def import_bundle(bundle: Path, slug: str, blobs: Path | None = None, force: boo
     params = build_params(defaults, rules, used, warnings)
     for name, spec in params.items():
         if spec["unenforced"]:
-            note = f"-- LakeBoard checks only the type of :{name} ({spec['type']}); not enforced: {', '.join(spec['unenforced'])}\n"
+            note = f"-- LakeDash checks only the type of :{name} ({spec['type']}); not enforced: {', '.join(spec['unenforced'])}\n"
             for r in results:
                 if r.kind in SQL_KINDS and re.search(rf"(?<![:\w]):{name}\b", r.sql):
                     first, _, rest = r.sql.partition("\n")
@@ -687,10 +687,10 @@ def import_bundle(bundle: Path, slug: str, blobs: Path | None = None, force: boo
             missing = [p for p in PARAM_RE.findall(strip_sql_comments_and_strings(r.sql)) if p not in params]
             if missing:
                 r.kind = "check-failed" if r.kind == "converted" else "recovered-failed"
-                r.notes.append(f"fails LakeBoard's SQL rules: parameters {sorted(set(missing))} are not declared")
+                r.notes.append(f"fails LakeDash's SQL rules: parameters {sorted(set(missing))} are not declared")
     for r in results:  # SQL that breaks the rules is kept as comments, so the draft still loads (todo: true)
         if r.kind in ("check-failed", "recovered-failed"):
-            reasons = "; ".join(n.split(": ", 1)[1] for n in r.notes if n.startswith("fails LakeBoard's SQL rules"))
+            reasons = "; ".join(n.split(": ", 1)[1] for n in r.notes if n.startswith("fails LakeDash's SQL rules"))
             r.sql = (f"-- TODO: IMPORT CHECK FAILED, so the {'recovered' if r.kind == 'recovered-failed' else 'converted'} "
                      "query is kept below as comments. Fix it, uncomment\n"
                      f"-- it, reconcile it and remove todo: true. Problems: {comment_safe(reasons)}\n"
@@ -771,9 +771,9 @@ STATUS = {
     "converted": "converted to SQL",
     "needs-sql": "needs SQL (snapshot of the artifact's file)",
     "unsupported-connector": "unsupported connector (needs a Unity Catalog source)",
-    "check-failed": "converted, but fails LakeBoard's SQL rules",
+    "check-failed": "converted, but fails LakeDash's SQL rules",
     "recovered": "SQL recovered from refresh routine (reconcile)",
-    "recovered-failed": "SQL recovered from refresh routine, but fails LakeBoard's SQL rules",
+    "recovered-failed": "SQL recovered from refresh routine, but fails LakeDash's SQL rules",
 }
 
 
@@ -801,12 +801,12 @@ def import_md(title: str, slug: str, today: dt.date, results: list[DatasetResult
         md += [f"- Note: {n}" for n in r.notes]
     md += ["", "## Parameters", ""]
     if params:
-        md += ["| Name | Type | Default | Artifact rules LakeBoard does not enforce |", "|---|---|---|---|"]
+        md += ["| Name | Type | Default | Artifact rules LakeDash does not enforce |", "|---|---|---|---|"]
         for name, spec in params.items():
             md.append(f"| `{name}` | {spec['type']} | {q(spec['default']) if 'default' in spec else 'none (NULL)'} | "
                       f"{', '.join(spec['unenforced']) or '–'} |")
         md.append("")
-        md.append("LakeBoard binds each value as a typed parameter, so values can't change the SQL, but it does not "
+        md.append("LakeDash binds each value as a typed parameter, so values can't change the SQL, but it does not "
                   "check lists of allowed values or patterns. A parameter with no default is NULL until set.")
     else:
         md.append("None.")

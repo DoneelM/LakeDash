@@ -1,6 +1,6 @@
 ---
 name: import-claude-dashboard
-description: Turn a Claude Dashboard artifact (a claude.ai artifact link a business user sent) into a LakeBoard draft dashboard, write its SQL and reconcile it with the artifact's data. Use when asked to import, bring in, move or convert a Claude dashboard or artifact into this repository.
+description: Turn a Claude Dashboard artifact (a claude.ai artifact link a business user sent) into a LakeDash draft dashboard, write its SQL and reconcile it with the artifact's data. Use when asked to import, bring in, move or convert a Claude dashboard or artifact into this repository.
 ---
 
 # Import a Claude dashboard
@@ -50,19 +50,19 @@ Pick the slug with the user. It writes `src/dashboards/<slug>/` only: `dashboard
 and `IMPORT.md`. It refuses an existing folder; `--force` overwrites the files it writes (so it also overwrites SQL
 you have written since: copy it aside first).
 
-Read `IMPORT.md` and report it to the user: each dataset's status, the parameters and the artifact rules LakeBoard
+Read `IMPORT.md` and report it to the user: each dataset's status, the parameters and the artifact rules LakeDash
 does not enforce, and the page scan. Each dataset is one of:
 
 - **converted**: a Databricks SQL query from the artifact, now `sql/<id>.sql` with `:name` parameters. Check it.
 - **needs SQL** (`todo: true` + `snapshot:`): an attached file, usually saved daily from a Genie run. The stub SQL
   lists the tables the description names and the columns the page reads.
 - **SQL recovered from refresh routine (reconcile)** (`todo: true` + `snapshot:`): an attached file whose SQL the
-  import found in a `dash/*` refresh routine, passing LakeBoard's rules. It is a candidate, not proven: reconcile it
+  import found in a `dash/*` refresh routine, passing LakeDash's rules. It is a candidate, not proven: reconcile it
   with `compare_snapshot.py` before removing `todo:` and `snapshot:`. If it fails the rules (typically a catalog not
   in the allow-list), it is kept as comments with the reasons.
 - **unsupported connector** (`todo: true`): another system (Snowflake, a web API…). It needs a Unity Catalog source
   first: Lakehouse Federation or ingestion. Agree that with the user; don't build it in this task.
-- **converted, but fails LakeBoard's SQL rules**: kept as comments in the stub with the reasons (wrong catalog,
+- **converted, but fails LakeDash's SQL rules**: kept as comments in the stub with the reasons (wrong catalog,
   DDL, more than one statement). Fix it like a needs-SQL dataset.
 
 ## 3. Write the SQL for each `todo` dataset

@@ -1,4 +1,4 @@
-# LakeBoard: one Databricks App hosting every dashboard under src/dashboards/.
+# LakeDash: one Databricks App hosting every dashboard under src/dashboards/.
 # Deployed by CI: develop -> dev, release -> test, main -> prod (docs/PROMOTION.md). Example pipelines:
 # .github/workflows/deploy.yml (GitHub Actions) and azure-pipelines.yml (Azure DevOps).
 # Which catalogs each environment reads is set in src/environments.yml, not here.
@@ -8,7 +8,7 @@
 # Or keep the placeholders and put your values in databricks.local.yml and src/environments.local.yml (both
 # gitignored; README "Keep your workspace out of git").
 bundle:
-  name: lakeboard
+  name: lakedash
 
 include:
   - resources/*.yml
@@ -24,12 +24,12 @@ sync:
 variables:
   app_name:
     description: Databricks App name
-    default: lakeboard
+    default: lakedash
   warehouse_id:
     description: SQL warehouse the portal queries (serverless recommended)
   viewers_group:
     description: Workspace group whose members may open the portal
-    default: lakeboard-users   # replace with your own group
+    default: lakedash-users   # replace with your own group
 
 targets:
   dev:
@@ -38,7 +38,7 @@ targets:
       host: https://adb-0000000000000000.0.azuredatabricks.net/   # replace: your dev workspace
       root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
     variables:
-      app_name: lakeboard-dev
+      app_name: lakedash-dev
       warehouse_id: "0000000000000000"   # replace: a SQL warehouse id in the dev workspace
 
   test:
@@ -46,7 +46,7 @@ targets:
       host: https://adb-1111111111111111.1.azuredatabricks.net/   # replace: your test workspace
       root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
     variables:
-      app_name: lakeboard-test
+      app_name: lakedash-test
       warehouse_id: "1111111111111111"   # replace: a SQL warehouse id in the test workspace
 
   prod:

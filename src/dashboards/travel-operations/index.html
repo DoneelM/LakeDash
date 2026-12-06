@@ -71,7 +71,7 @@
 <div class="to-page" id="to-root">
   <header class="to-hero">
     <div>
-      <p class="to-eyebrow">LAKEBOARD / A DONEEL MARAN SHOWCASE</p>
+      <p class="to-eyebrow">LAKEDASH / A DONEEL MARAN SHOWCASE</p>
       <h1>Travel Operations</h1>
       <p>A global stays marketplace. One place to see performance, focus your portfolio and listen to guests.</p>
     </div>
@@ -164,18 +164,19 @@
     Property counts describe the fixed listing inventory. Unknown ratings stay blank. Sample data never changes.</p>
   </details>
   <footer class="to-footer">
-    <span>Built by Doneel Maran · LakeBoard · Public Wanderbricks sample</span>
-    <a href="https://github.com/DoneelM/LakeBoard" target="_blank" rel="noopener noreferrer">Explore the project on GitHub ↗</a>
+    <span>Built by Doneel Maran · LakeDash · Public Wanderbricks sample</span>
+    <a href="https://github.com/DoneelM/LakeDash" target="_blank" rel="noopener noreferrer">Explore the project on GitHub ↗</a>
   </footer>
 </div>
 
 <script>
 (() => {
   const {h, fmt, num} = kit;
-  const STORE = 'lakeboard:travel-operations:saved:v1';
+  const STORE = 'lakedash:travel-operations:saved:v1';
   let saved = new Set(), storageUnavailable = false;
   try {
-    const value = JSON.parse(localStorage.getItem(STORE) || '[]');
+    // Saved before the rename (decision 0025) under the old key: read it once, then save under the new one.
+    const value = JSON.parse(localStorage.getItem(STORE) || localStorage.getItem('lakeboard:travel-operations:saved:v1') || '[]');
     if (Array.isArray(value)) saved = new Set(value.filter(v => /^\d+$/.test(String(v))).map(String).slice(0, 100));
   } catch (_) { storageUnavailable = true; }
   const state = { country: '', destination: '', mine: false, tab: 'overview', tv: false };

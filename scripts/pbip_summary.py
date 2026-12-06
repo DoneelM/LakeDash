@@ -1,4 +1,4 @@
-"""Summarises a Power BI Project (PBIP) so you can plan its LakeBoard dashboard: tables, sources, measures,
+"""Summarises a Power BI Project (PBIP) so you can plan its LakeDash dashboard: tables, sources, measures,
 relationships, row-level security and report pages.
 
     python scripts/pbip_summary.py path/to/Sales.pbip

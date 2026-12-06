@@ -1,9 +1,9 @@
 ---
 name: migrate-power-bi
-description: Move a Power BI report saved as a Power BI Project (PBIP, .pbip / .Report / .SemanticModel folders) into a LakeBoard dashboard and prove its numbers match. Use when asked to migrate, convert or rebuild a Power BI report, PBIP, PBIR, TMDL or model.bim in this repository.
+description: Move a Power BI report saved as a Power BI Project (PBIP, .pbip / .Report / .SemanticModel folders) into a LakeDash dashboard and prove its numbers match. Use when asked to migrate, convert or rebuild a Power BI report, PBIP, PBIR, TMDL or model.bim in this repository.
 ---
 
-# Move a Power BI report into LakeBoard
+# Move a Power BI report into LakeDash
 
 Read `docs/MIGRATION.md` and `docs/AUTHORING.md` first. Work in order and stop where a step says so.
 
@@ -68,7 +68,7 @@ If the report connects live to a published model (`byConnection`), ask for that 
 
 ## 5. Map the page
 
-| Power BI | LakeBoard |
+| Power BI | LakeDash |
 |---|---|
 | card, multi-row card, KPI | `kit.tiles` |
 | line, area chart | `kit.line` |

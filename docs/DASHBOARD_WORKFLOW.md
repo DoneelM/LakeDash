@@ -5,7 +5,7 @@ This is the shared workflow for Claude Code, Codex, Cursor and other coding agen
 [City Trips](../src/dashboards/city-trips/) as the worked example. Tool-specific entry points link here rather
 than carrying their own checklist.
 
-LakeBoard hosts ordinary files. It does not call the authoring agent when serving a dashboard. Use the agent's
+LakeDash hosts ordinary files. It does not call the authoring agent when serving a dashboard. Use the agent's
 repository tools when available; an artifact or chat preview is optional and is not the hosting format.
 
 ## 1. Establish the brief
@@ -31,7 +31,7 @@ as a candidate to inspect and validate, not a guarantee of correct totals or joi
 metrics when available so the dashboard and Genie agree.
 
 Databricks Genie One MCP is the authoring-time connection for cross-data discovery, business questions and SQL
-generation. It is separate from the per-dashboard Genie agent behind the optional Ask Genie bar; configuring
+generation. It is separate from the per-dashboard Genie agent behind the optional Ask Genie panel; configuring
 that runtime integration is described in [AUTHORING.md](AUTHORING.md#ask-genie-optional).
 
 Keep a short record of the source names, definitions and checks in the dashboard README. Do not put tokens,
@@ -68,7 +68,7 @@ states, keyboard access and a layout that works at phone width. Supply the curre
 
 ## 4. Adapt previews to the hosting contract
 
-An agent may prototype in its own preview, but the final page must work in LakeBoard. Follow
+An agent may prototype in its own preview, but the final page must work in LakeDash. Follow
 [AUTHORING.md](AUTHORING.md#prototyping-in-another-tool) when adapting it. Remove preview-only APIs, bundled
 copies of portal libraries and external dependencies. Do not require a particular agent, model API key,
 React build step or artifact service to render the page. Verify against the actual portal runtime.
@@ -99,7 +99,7 @@ python scripts/check.py --env dev --profile <profile> --warehouse <id>
 
 Open `/d/<slug>` and check loading, filters, drill-downs, exports, empty and error states, keyboard use, narrow
 layout and console errors. `LIMIT 0` checks SQL shape; validate actual values separately. For migrations,
-compare Power BI and LakeBoard under matching periods and filters and record discrepancies for owner review.
+compare Power BI and LakeDash under matching periods and filters and record discrepancies for owner review.
 
 Return the folder, what it shows, the checks actually run and anything still unverified. Authors without command
 or browser tools must say so; their handoff still needs maintainer validation. Prepare the PR using the repository

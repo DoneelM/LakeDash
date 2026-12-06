@@ -1,4 +1,5 @@
-/* Ask Genie: a chat bar at the bottom of dashboards that have a Genie space in this environment (genie: in dashboard.yml).
+/* Ask Genie: a button at the bottom right of dashboards that have a Genie space in this environment (genie: in dashboard.yml).
+ * It opens a panel down the right-hand side, and the dashboard narrows to make room rather than being covered (decision 0022).
  * Questions go to the portal (/api/d/<slug>/genie/...), which asks Genie as the signed-in person. Everything typed or
  * returned is shown as text, never as HTML. See docs/DESIGN.md and docs/AUTHORING.md. */
 (() => {
@@ -12,7 +13,7 @@
     SUBMITTED: 'Sending your question…', FILTERING_CONTEXT: 'Looking at the data…', FETCHING_METADATA: 'Looking at the data…',
     ASKING_AI: 'Thinking…', PENDING_WAREHOUSE: 'Waiting for the data warehouse to start…', EXECUTING_QUERY: 'Running the query…',
   };
-  const BAR_TEXT = 'Ask Genie about this dashboard…';
+  const BAR_TEXT = 'Ask Genie';
   let conv = null;      // current conversation id
   let busy = false;     // one question at a time
   let run = 0;          // bumps on New chat, so old polls stop
@@ -20,9 +21,30 @@
   const removed = new Set(); // context items the person took out ("key\u0000value")
 
   /* ---------- layout ---------- */
+  /* A genie lamp: bowl, spout, lid, knob, foot, handle and a wisp from the spout. Built as SVG elements in currentColor. */
+  function lamp(cls) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 30 20'); svg.setAttribute('class', cls); svg.setAttribute('aria-hidden', 'true');
+    const part = (d, fill) => {
+      const p = document.createElementNS(ns, 'path');
+      p.setAttribute('d', d);
+      if (fill) p.setAttribute('fill', 'currentColor');
+      else { p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', '1.6'); p.setAttribute('stroke-linecap', 'round'); }
+      svg.append(p);
+    };
+    part('M9 11H25C25 15 22 17 17 17S9 15 9 11Z', true);                 // bowl
+    part('M9.5 12C6.5 12 4 10.8 1 7.6C4.2 9 6.6 9.6 9.5 10Z', true);    // spout
+    part('M12.5 11C12.5 7.8 21.5 7.8 21.5 11Z', true);                  // lid
+    part('M17 5.2a1.3 1.3 0 1 1 0 2.6a1.3 1.3 0 1 1 0-2.6Z', true);     // knob
+    part('M14 16.4H20L21 19H13Z', true);                                 // foot
+    part('M24.6 12C28.4 11.2 28.6 16 24 15.6');                          // handle
+    part('M2 5.6C1 4 3.2 3 2.2 1');                                      // wisp
+    return svg;
+  }
   const barText = h('span', { class: 'pg-bar-text' }, BAR_TEXT);
   const bar = h('button', { type: 'button', class: 'pg-bar', 'aria-expanded': 'false', 'aria-controls': 'pg-panel', 'aria-label': 'Ask Genie about this dashboard' },
-    h('span', { class: 'pg-spark', 'aria-hidden': 'true' }, '✦'), barText);
+    lamp('pg-lamp'), barText);
   const newBtn = h('button', { type: 'button', class: 'pg-hbtn' }, 'New chat');
   const closeBtn = h('button', { type: 'button', class: 'pg-hbtn pg-close', 'aria-label': 'Close Ask Genie' }, '×');
   const log = h('div', { class: 'pg-log', role: 'log', 'aria-label': 'Conversation with Genie' });
@@ -32,8 +54,9 @@
   const send = h('button', { type: 'submit', class: 'pg-send' }, 'Ask');
   const form = h('form', { class: 'pg-form' }, input, send);
   const status = h('p', { class: 'pg-status', role: 'status', 'aria-live': 'polite' });
-  const panel = h('section', { class: 'pg-panel', id: 'pg-panel', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': 'pg-title', hidden: true },
+  const panel = h('section', { class: 'pg-panel', id: 'pg-panel', role: 'complementary', 'aria-labelledby': 'pg-title', hidden: true },
     h('div', { class: 'pg-head' },
+      lamp('pg-lamp pg-lamp-head'),
       h('div', null, h('h2', { id: 'pg-title' }, 'Ask Genie'),
         h('p', null, 'Answers use your own data access. Genie can make mistakes, so check important numbers against the dashboard.')),
       newBtn, closeBtn),
@@ -43,9 +66,13 @@
   document.documentElement.classList.add('pg-has-genie');
 
   /* ---------- open / close ---------- */
+  /* The dashboard's width changes when the panel docks, so charts that size themselves on resize redraw to fit. */
+  const relayout = () => requestAnimationFrame(() => dispatchEvent(new Event('resize')));
   function open() {
     root.classList.add('pg-open');
+    document.documentElement.classList.add('pg-docked');
     panel.hidden = false;
+    relayout();
     bar.setAttribute('aria-expanded', 'true');
     unseen = false;
     updateBar();
@@ -55,13 +82,15 @@
   }
   function close() {
     root.classList.remove('pg-open');
+    document.documentElement.classList.remove('pg-docked');
     panel.hidden = true;
+    relayout();
     bar.setAttribute('aria-expanded', 'false');
     bar.focus();
   }
   const isOpen = () => !panel.hidden;
   function updateBar() {
-    barText.textContent = busy ? 'Genie is working on your question…' : unseen ? 'Genie has answered. Open to read it' : BAR_TEXT;
+    barText.textContent = busy ? 'Genie is working…' : unseen ? 'Genie has answered' : BAR_TEXT;
   }
   bar.addEventListener('click', open);
   closeBtn.addEventListener('click', close);

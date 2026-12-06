@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="LakeBoard">
-  <title>LakeBoard</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="LakeDash">
+  <title>LakeDash</title>
   <rect width="64" height="64" rx="14" fill="#4F46E5"/>
   <rect x="14" y="30" width="8" height="14" rx="2" fill="#FFFFFF"/>
   <rect x="28" y="22" width="8" height="22" rx="2" fill="#FFFFFF"/>

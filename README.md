@@ -1,19 +1,19 @@
-# LakeBoard
+# LakeDash
 
 **Dashboards on the lakehouse.**
 
-LakeBoard is one Databricks App that hosts many dashboards. Each dashboard is a plain folder under
+LakeDash is one Databricks App that hosts many dashboards. Each dashboard is a plain folder under
 `src/dashboards/`: a small manifest, a few SQL files and one HTML page. Folders are reviewed by pull request and
 deployed to dev, test and prod like any other code. That makes it a practical way to retire Power BI reports one
 folder at a time. Claude Code, Codex and other coding agents can write a whole dashboard against the same
 documented contract. Queries run as the person viewing the page. Per-viewer caching preserves Unity Catalog row
 filters and column masks; opt-in shared caching checks reader access and requires identical results for every
-permitted viewer. Every page shows how fresh its data is, and a dashboard can add an "Ask Genie" bar that answers
+permitted viewer. Every page shows how fresh its data is, and a dashboard can add an "Ask Genie" side panel that answers
 questions with the viewer's own access.
 
-![City Trips in the running app's dark theme: KPI tiles, trips per day and a day-by-hour heatmap](docs/images/city-trips.jpg)
+![City Trips in the running app's dark theme: a headline on the January 2016 blizzard, KPI tiles with trends, and trips per day against a normal day](docs/images/city-trips.jpg)
 
-## From Power BI to LakeBoard
+## From Power BI to LakeDash
 
 For Power BI migrations, the intended end-to-end architecture shares reviewed business metrics between
 dashboards and natural-language analytics:
@@ -22,14 +22,14 @@ dashboards and natural-language analytics:
 flowchart TD
     P[Power BI project in Git] --> A[Agent-assisted migration]
     A --> M[Reviewed Unity Catalog metric views]
-    A --> D[LakeBoard dashboard folders]
+    A --> D[LakeDash dashboard folders]
     M --> D
     M --> G[Curated Genie Agents]
-    D --> L[One LakeBoard app per environment]
+    D --> L[One LakeDash app per environment]
     G --> L
 ```
 
-Metric views and Genie Agents are reviewed and provisioned separately. LakeBoard currently scaffolds and
+Metric views and Genie Agents are reviewed and provisioned separately. LakeDash currently scaffolds and
 validates dashboard folders and connects them to existing Genie Agents; automatic semantic-model conversion
 and provisioning are not included in this repository. Follow the [migration guide](docs/MIGRATION.md) to map
 and reconcile an existing report. New dashboards can start directly from approved Databricks data using the
@@ -43,8 +43,7 @@ works well: it has a serverless starter warehouse, Databricks Apps and the `samp
 
 | Sample | Reads | Shows |
 |---|---|---|
-| [City Trips](src/dashboards/city-trips/) | `samples.nyctaxi` | Taxi trips by day and hour, busy ZIP codes, fares by distance |
-| [Sales & Margin](src/dashboards/sales-margin/) | `samples.tpch` | Revenue, discount and margin, year on year |
+| [City Trips](src/dashboards/city-trips/) | `samples.nyctaxi` | The flagship: the January 2016 blizzard, rush-hour speed, where trips go, airport runs |
 | [Bakery Franchises](src/dashboards/bakery-franchises/) | `samples.bakehouse` | Franchise sales, products and reviews, on a map |
 | [Travel Operations](src/dashboards/travel-operations/) | `samples.wanderbricks` | Executive overview, saved destinations, property drill-down, guest experience and TV view |
 | [Travel Marketplace](src/dashboards/travel-marketplace/) | `samples.wanderbricks` | Bookings, revenue and seasonality across 42 destinations, drilling down to each property on a map |
@@ -53,13 +52,14 @@ works well: it has a serverless starter warehouse, Databricks Apps and the `samp
 | [World Weather](src/dashboards/world-weather/) | `samples.accuweather` | Observed weather and a 15-day forecast for 50 cities, on a temperature map |
 
 <p>
-  <img src="docs/images/sales-margin.jpg" width="49%" alt="Sales &amp; Margin in dark mode: revenue, discount and margin KPIs against the year before, and a monthly trend">
   <img src="docs/images/bakery-franchises.jpg" width="49%" alt="Bakery Franchises in dark mode: sales KPIs and a world map of franchises sized by revenue">
+  <img src="docs/images/travel-marketplace.jpg" width="49%" alt="Travel Marketplace in dark mode: booking KPIs, a world map of destinations sized by revenue and the top destinations">
 </p>
 <p>
-  <img src="docs/images/travel-marketplace.jpg" width="49%" alt="Travel Marketplace in dark mode: booking KPIs, a world map of destinations sized by revenue and the top destinations">
   <img src="docs/images/guest-experience.jpg" width="49%" alt="Guest Experience in dark mode: review and support-chat KPIs, reviews per month and the star distribution">
   <img src="docs/images/omnichannel-retail.jpg" width="49%" alt="Omnichannel Retail in dark mode: sales KPIs against the year before, monthly sales by channel and the channel mix">
+</p>
+<p>
   <img src="docs/images/world-weather.jpg" width="49%" alt="World Weather in dark mode: a temperature map of 50 cities and a day-by-day chart of observed and forecast weather for Sydney">
 </p>
 
@@ -88,7 +88,7 @@ databricks bundle deploy -t dev -p <cli-profile>
 databricks bundle run portal -t dev -p <cli-profile>
 ```
 
-The second command prints the app URL. Stop the app when you are done (`databricks apps stop lakeboard-dev
+The second command prints the app URL. Stop the app when you are done (`databricks apps stop lakedash-dev
 -p <cli-profile>`) so it doesn't use compute.
 
 **Keep your workspace out of git** (optional, handy for a public fork): leave the placeholders and put your values in
@@ -128,7 +128,7 @@ tool, explicitly ask it to read that file if it does not discover repository ins
 For example:
 
 ```text
-Read AGENTS.md and follow docs/DASHBOARD_WORKFLOW.md to build a LakeBoard dashboard.
+Read AGENTS.md and follow docs/DASHBOARD_WORKFLOW.md to build a LakeDash dashboard.
 Use docs/AUTHORING.md for the APIs and City Trips as the example.
 The dashboard should answer [question] for [audience], using [approved data].
 The owning team is [team], the section is [section], and allowed viewers are [groups].
@@ -140,7 +140,7 @@ Business users can describe a dashboard to their agent, explore approved data th
 and hand the generated folder to the data team for review and hosting. See [Build your own dashboard](docs/BUSINESS_AUTHORS.md)
 for the brief and handoff. No separate app is needed for each report.
 
-The hosting format is a manifest, SQL and HTML/CSS/JavaScript using LakeBoard's `dash` and `kit` APIs. Direct
+The hosting format is a manifest, SQL and HTML/CSS/JavaScript using LakeDash's `dash` and `kit` APIs. Direct
 repository authoring is the simplest route; other tools' previews can be adapted to that contract. Serving the
 dashboard does not require the agent or model that authored it. Databricks Genie One MCP is used during authoring;
 the optional in-dashboard Ask Genie integration uses a curated Genie agent and is configured separately.
@@ -159,7 +159,8 @@ the optional in-dashboard Ask Genie integration uses a curated Genie agent and i
   time-to-live per dataset, startup-only or scheduled warming, and explicit app-auth datasets.
 - **Freshness label.** "Data as of 10:42 am" in the title bar, with a panel showing how each dataset is cached and
   whether the source tables have changed since (from Unity Catalog metadata).
-- **Ask Genie** about a dashboard, with the page's filters sent as context. Answers show the table and the SQL.
+- **Ask Genie** about a dashboard, with the page's filters sent as context. Answers open in a side panel next to the
+  dashboard and show the table and the SQL.
 - **A page kit** (`kit`): filters, KPI tiles, sortable tables with CSV and Excel export, bars, lines, maps, number
   formats. Light and dark themes from one block of CSS variables; the name, logo and locale are configuration.
 - **Strict browser sandbox.** A Content-Security-Policy keeps pages from loading or sending anything to other sites. Pages can be framed by the app itself and by the workspace (`DATABRICKS_HOST`). Add further https origins, space- or comma-separated, in `FRAME_ANCESTORS` (each must be `https://host` or `https://host:port`, with no path or wildcard). A bad `DATABRICKS_HOST` or `FRAME_ANCESTORS` entry stops the app at start-up. `X-Frame-Options: SAMEORIGIN` is sent only when no other origin is allowed.
@@ -211,10 +212,10 @@ never changes, so the panel explains why refreshing would return the same data.
 The same City Trips dashboard at a 390 × 844 browser viewport: the navigation collapses into a drawer,
 KPI tiles wrap into two columns, and charts stack below the filters.
 
-<img src="docs/images/city-trips-mobile.jpg" width="320" alt="City Trips at phone width with collapsed navigation, date filters, two-column KPI tiles and a full-width trips-per-day chart">
+<img src="docs/images/city-trips-mobile.jpg" width="320" alt="City Trips at phone width: date filters and presets, the blizzard headline and two-column KPI tiles with trends">
 
 This is a phone-width browser preview. Databricks also documents access to Databricks Apps through the
-[Genie mobile app](https://docs.databricks.com/aws/en/genie-one/mobile); testing LakeBoard inside that native
+[Genie mobile app](https://docs.databricks.com/aws/en/genie-one/mobile); testing LakeDash inside that native
 app is separate from the responsive layout shown here.
 
 ## Why not AI/BI dashboards, Streamlit or Evidence?
@@ -222,15 +223,15 @@ app is separate from the responsive layout shown here.
 They are all good tools, and often the better choice.
 
 - **Databricks AI/BI dashboards** need no code and are built in. Use them when their widgets and layouts are enough.
-  LakeBoard is for pages they can't express (custom layouts, maps with routes, drill-downs, printable exports), and
+  LakeDash is for pages they can't express (custom layouts, maps with routes, drill-downs, printable exports), and
   for teams who want dashboards as reviewed files in git that an agent can write end to end.
 - **Streamlit** (or Dash) is Python and great for interactive tools. It is usually one app per dashboard, each with its
-  own compute, and every interaction reruns the script on the server. LakeBoard runs one app for all dashboards and
+  own compute, and every interaction reruns the script on the server. LakeDash runs one app for all dashboards and
   draws in the browser.
-- **Evidence** builds static pages from Markdown and SQL, with the data captured at build time. LakeBoard queries live,
+- **Evidence** builds static pages from Markdown and SQL, with the data captured at build time. LakeDash queries live,
   as each viewer when data is fetched. Cached results follow their configured TTL and access policy.
 
-The cost of LakeBoard: pages are HTML and JavaScript (or an AI agent writes them), and you own a small platform.
+The cost of LakeDash: pages are HTML and JavaScript (or an AI agent writes them), and you own a small platform.
 
 ## Limitations
 
@@ -259,7 +260,7 @@ The cost of LakeBoard: pages are HTML and JavaScript (or an AI agent writes them
 | [docs/board.md](docs/board.md) | Open work: branches, pull requests, owners and standing permissions |
 | [docs/decisions/](docs/decisions/README.md) | Decision records: why each feature and design choice was made, and its limits |
 | [AGENTS.md](AGENTS.md) | Rules for AI coding tools (Claude Code, Codex, Cursor) working in this repo |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Proposing a change to LakeBoard itself |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Proposing a change to LakeDash itself |
 
 ## Contributing
 
@@ -268,4 +269,4 @@ Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) fi
 ## Licence
 
 Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
-If you redistribute LakeBoard or a fork of it, keep the NOTICE file.
+If you redistribute LakeDash or a fork of it, keep the NOTICE file.

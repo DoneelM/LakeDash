@@ -141,21 +141,26 @@ def test_usage_rows_are_batched_with_bound_values(monkeypatch):
                 cls.calls.append(kw)
                 return type("R", (), {"status": Status, "statement_id": "x"})
 
-    monkeypatch.setattr(usage, "USAGE_TABLES", {"prod": "main.governance.lakeboard_usage"})
-    usage._insert(Client, "wh", "main.governance.lakeboard_usage",
-                  [("2026-11-10 01:00:00", "view", "prod", "city-trips", "someone@example.com"), ("2026-11-10 01:00:05", "home", "prod", None, "o'neill@example.com")])
+    monkeypatch.setattr(usage, "USAGE_TABLES", {"prod": "main.governance.lakedash_usage"})
+    usage._insert(Client, "wh", "main.governance.lakedash_usage",
+                  [("2026-11-10 01:00:00", "view", "prod", "city-trips", "someone@example.com", None),
+                   ("2026-11-10 01:00:05", "home", "prod", None, "o'neill@example.com", None)],
+                  env="prod")
     call = Client.statement_execution.calls[0]
-    assert call["statement"].startswith("INSERT INTO IDENTIFIER(:usage_table)")
+    tag, statement = call["statement"].split("\n", 1)
+    assert tag == "/* lakedash:usage prod */"  # labelled in query history (decision 0023)
+    assert {t.key: t.value for t in call["query_tags"]} == {"lakedash_kind": "usage", "lakedash_env": "prod"}
+    assert statement.startswith("INSERT INTO IDENTIFIER(:usage_table)")
     assert call["statement"].count("(:event_time") == 2
-    assert "main.governance.lakeboard_usage" not in call["statement"] and "o'neill" not in call["statement"]
+    assert "main.governance.lakedash_usage" not in call["statement"] and "o'neill" not in call["statement"]
     params = {p.name: p for p in call["parameters"]}
-    assert len(params) == 11
-    assert (params["usage_table"].type, params["usage_table"].value) == ("STRING", "main.governance.lakeboard_usage")
+    assert len(params) == 13  # the table name, then 6 columns x 2 rows
+    assert (params["usage_table"].type, params["usage_table"].value) == ("STRING", "main.governance.lakedash_usage")
     assert params["user_email1"].value == "o'neill@example.com" and params["dashboard1"].value is None
     with pytest.raises(ValueError):
-        usage._insert(Client, "wh", "main.governance.lakeboard_usage\n", [])
+        usage._insert(Client, "wh", "main.governance.lakedash_usage\n", [])
     assert len(Client.statement_execution.calls) == 1
-    assert usage.table_for("prod") == "main.governance.lakeboard_usage" and usage.table_for("dev") is None
+    assert usage.table_for("prod") == "main.governance.lakedash_usage" and usage.table_for("dev") is None
     monkeypatch.setattr(usage, "USAGE_TABLES", {"prod": "not a table"})
     with pytest.raises(ValueError):
         usage.table_for("prod")

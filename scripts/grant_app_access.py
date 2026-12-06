@@ -29,7 +29,7 @@ from portal.sources import lookup, resolve  # noqa: E402
 from portal.settings import USAGE_TABLES  # noqa: E402
 
 # App names per environment, as in databricks.yml (app_name). Use --app if you renamed them.
-APPS = {"dev": "lakeboard-dev", "test": "lakeboard-test", "prod": "lakeboard"}
+APPS = {"dev": "lakedash-dev", "test": "lakedash-test", "prod": "lakedash"}
 
 
 def main() -> int:
@@ -37,7 +37,7 @@ def main() -> int:
     ap.add_argument("--env", required=True, choices=sorted(APPS))
     ap.add_argument("--profile", required=True)
     ap.add_argument("--warehouse", required=True)
-    ap.add_argument("--app", help="app name (default: lakeboard, lakeboard-dev or lakeboard-test)")
+    ap.add_argument("--app", help="app name (default: lakedash, lakedash-dev or lakedash-test)")
     ap.add_argument("--apply", action="store_true", help="run the grants (default: only print them)")
     a = ap.parse_args()
     app_name = a.app or APPS[a.env]
@@ -60,6 +60,8 @@ def main() -> int:
 
     from databricks.sdk import WorkspaceClient
     from databricks.sdk.service.sql import StatementState
+
+    from portal.data import query_tags, tagged  # the query tags (decision 0023)
 
     w = WorkspaceClient(profile=a.profile)
     try:
@@ -103,7 +105,8 @@ def main() -> int:
     statements += metadata
     failed = 0
     for sql in statements if a.apply else []:
-        r = w.statement_execution.execute_statement(statement=sql, warehouse_id=a.warehouse, wait_timeout="50s")
+        r = w.statement_execution.execute_statement(statement=tagged(sql, "grants", a.env), warehouse_id=a.warehouse,
+                                                    wait_timeout="50s", query_tags=query_tags("grants", a.env))
         while r.status.state in (StatementState.PENDING, StatementState.RUNNING):
             time.sleep(2)
             r = w.statement_execution.get_statement(r.statement_id)

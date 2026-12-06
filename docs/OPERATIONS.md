@@ -6,7 +6,7 @@ Access is decided in four places, from widest to narrowest.
 
 | Level | Where it is set | Effect |
 |---|---|---|
-| The portal | `CAN USE` on the Databricks App: the `viewers_group` variable in `databricks.yml` (default `lakeboard-users`, a placeholder), plus any groups added per target | Who can open the portal at all |
+| The portal | `CAN USE` on the Databricks App: the `viewers_group` variable in `databricks.yml` (default `lakedash-users`, a placeholder), plus any groups added per target | Who can open the portal at all |
 | A dashboard | `groups:` in its `dashboard.yml` | It only appears in the left navigation, and only opens, for those groups |
 | Part of a dashboard | `groups:` on one dataset in `dashboard.yml` | The server refuses that dataset to everyone else. The page checks `dash.allowed('id')` to hide the section |
 | The data itself | Unity Catalog grants, row filters and column masks | Queries run as the viewer, so this always applies, whatever the page does |
@@ -38,15 +38,15 @@ The checks refuse one unless both the dashboard and the dataset name their `grou
 
 ### The sample dashboards
 
-The sample dashboards (City Trips, Sales & Margin, Bakery Franchises, Travel Marketplace, Guest Experience,
+The sample dashboards (City Trips, Bakery Franchises, Travel Operations, Travel Marketplace, Guest Experience,
 Omnichannel Retail and World Weather) read the built-in `samples` catalog, which every user in the
 workspace can usually read. They have `groups: []`, so everyone who can open the portal sees them. Delete their
 folders when you add your own, or keep them out of prod with `environments: [dev]`.
 
 ## Ask Genie
 
-Dashboards with a `genie:` block show an "Ask Genie about this dashboard…" bar, in the environments that have a
-space id. The sample dashboards ship without one; add your own space id to try it.
+Dashboards with a `genie:` block show an "Ask Genie" button at the bottom right, in the environments that have a
+space id. It opens a side panel, and the dashboard narrows to make room (decision 0022). The sample dashboards ship without one; add your own space id to try it.
 
 **Who can use it.** The portal asks Genie as the person viewing the page, never as the app. So a person needs:
 
@@ -65,7 +65,7 @@ is asked once to consent to the new scope the next time they open the portal. No
 workspace admin has limited which scopes apps may request (Settings → Development), `genie` must be allowed, or
 the deployment fails.
 
-**No chat bar** on a dashboard means one of: it has no `genie:` block, it has no space id for this environment, or
+**No Ask Genie button** on a dashboard means one of: it has no `genie:` block, it has no space id for this environment, or
 it failed validation (`/api/health`).
 
 **Cost.** Each question runs one or more SQL statements on the Genie space's warehouse, as the viewer. Questions are
@@ -82,22 +82,22 @@ The app bills while it runs. The GitHub Actions deploy stops test after every de
 and prod running; the Azure DevOps pipeline stops dev and test.
 
 ```bash
-databricks -p <your-profile> apps start lakeboard-dev
+databricks -p <your-profile> apps start lakedash-dev
 ```
 
 ```bash
-databricks -p <your-profile> apps stop lakeboard-dev
+databricks -p <your-profile> apps stop lakedash-dev
 ```
 
 Prod keeps running. To save cost out of hours, stop it in the evening with a scheduled Databricks job (a notebook
-or script task running `databricks apps stop lakeboard`, or the SDK's `w.apps.stop("lakeboard")`). Nothing has
+or script task running `databricks apps stop lakedash`, or the SDK's `w.apps.stop("lakedash")`). Nothing has
 to start it again: the first person to open the portal does. Stopping empties the cache (see
 [How data refreshes](#how-data-refreshes)). See decision 0005 for the reasoning.
 
 ### First CI deploy to an app that already exists
 
 App names are unique in a workspace, and each identity that deploys keeps its own bundle state under its own
-`root_path`. So when `lakeboard-dev`, `lakeboard-test` or `lakeboard` was created by hand or deployed by a person, the
+`root_path`. So when `lakedash-dev`, `lakedash-test` or `lakedash` was created by hand or deployed by a person, the
 CI service principal's first `bundle deploy` fails with "An app with the same name already exists".
 
 The pipelines handle this (`scripts/deploy_bundle.sh`, decision 0020): on that exact error they bind the existing app
@@ -117,7 +117,7 @@ To bind by hand instead (as the CI service principal, with `databricks.local.yml
 place so the target points at the same workspace):
 
 ```bash
-databricks bundle deployment bind portal lakeboard-dev --target dev --auto-approve
+databricks bundle deployment bind portal lakedash-dev --target dev --auto-approve
 ```
 
 ## How data refreshes
@@ -159,7 +159,7 @@ Notes:
   `startup` warms only once, at start-up. See [Shared-result access and startup policy](#shared-result-access-and-startup-policy).
 - Each `warm:` entry is one filter combination. Any other combination runs on first use.
 - Use `cache: shared` only where every viewer may see the same rows. The result one person's query produced is shown to the next.
-  Before a shared result is returned, LakeBoard still checks that this viewer may run the query
+  Before a shared result is returned, LakeDash still checks that this viewer may run the query
   ([below](#shared-result-access-and-startup-policy)); that protects the sources, not differences in rows.
 - A scheduled warm re-runs the query even if the cached result is still fresh. It replaces the result and restarts the clock.
 
@@ -168,7 +168,7 @@ Notes:
 - **Refresh data** checks the sources of datasets the page has already loaded. It reads each distinct source once
   from fresh Unity Catalog metadata and reruns a dataset's query if any source changed since the query began.
   It reuses valid results for unchanged direct managed Delta tables and fixed sample data, subject to the existing access checks.
-- If LakeBoard cannot verify every input, it reruns the query. This includes views, external and federated tables,
+- If LakeDash cannot verify every input, it reruns the query. This includes views, external and federated tables,
   unavailable metadata, time-dependent SQL and datasets configured with `refresh: always`. A missing or expired
   result also needs a query. For a join, a change on either side reruns the complete dataset query.
 - **Refresh all** bypasses the result cache for every loaded dataset. A dataset the page hasn't asked for yet still loads on demand.
@@ -183,7 +183,7 @@ Notes:
 ### What the sample dashboards use
 
 All sample dashboards read sample data that never changes and has no row-level security, so their datasets use
-`cache: shared` with a long `cache_ttl` (6 to 24 hours). City Trips and Sales & Margin also `warm:` their default
+`cache: shared` with a long `cache_ttl` (6 to 24 hours). City Trips also `warm:`s its default
 filters once per process with `warm_at: startup`, so scheduled warms do not re-query fixed samples. Each dashboard's `dashboard.yml` says why in a comment.
 
 ### Example: a prod weekday
@@ -209,38 +209,111 @@ The cache only decides how often the portal asks again. It cannot make data newe
 
 ### Profile a slow dataset
 
-Search the app's application logs for `dataset_query`. Each warehouse execution includes the dashboard and dataset,
-Databricks statement ID when available, elapsed milliseconds and outcome. Elapsed time covers submission, wait and result
-download. Result-cache hits do not generate a query event. The event omits SQL text, parameter values, result rows and
-viewer identity.
+Every statement LakeDash runs starts with a tag line, `/* lakedash:<slug>/<dataset> <env> */`. Shared-data access
+checks are `lakedash:access:<slug>/<dataset>`, page-view inserts `lakedash:usage`, `check.py` runs
+`lakedash:check:<slug>/<dataset>`, `compare_snapshot.py` runs `lakedash:compare:<slug>/<dataset>` and
+`grant_app_access.py --apply` runs `lakedash:grants`. Search Query History for `lakedash:<slug>/<dataset>` to find a
+dataset's runs, whoever ran them (decision 0023).
 
-Find the statement ID in Databricks SQL Query History and open its Query Profile. Compare scan bytes, file pruning
-and execution time for the same parameters, warehouse and cache conditions, and verify the result still matches.
-Performance Insights can suggest changes such as using the existing report date range to filter a clustering key.
+The same label also goes with every statement as query tags: `lakedash_kind` (`dataset`, `access`, `check`,
+`compare`, `usage`, `grants`), `lakedash_env`, and `lakedash_dataset` (`<slug>/<dataset>`). They are in the
+`query_tags` column of `system.query.history`, for example `WHERE query_tags['lakedash_dataset'] = 'city-trips/daily'`.
+Statement text (and so the comment) shows `<REDACTED>` unless you are an account admin or in the
+`databricks_pii_access` account group; the tags are not masked.
+
+For every dataset at once, run the query review. It is read-only and needs `SELECT` on `system.query.history` (whose
+rows arrive about an hour late) and `CAN USE` on the warehouse:
+
+```
+python scripts/query_review.py --env prod --profile <profile> --warehouse <id> --days 14 --out usage/query-review-<date>.md
+```
+
+It lists runs, viewer counts (never names), access checks, p50/p95 time, queueing, compile time, bytes, pruning,
+spill and cache hits per dataset, split into viewer and app (warming) runs, and flags datasets that look like the
+Query Profile performance insights (poor pruning on a big scan, spill, queueing, long compile, a big scan with few
+rows out, slow p95), with example statement IDs. Open an ID in Databricks Query History, then Query Profile, to see
+the insights and "Optimize with Genie Code". `--warehouse` defaults to `DATABRICKS_WAREHOUSE_ID`; the app's service
+principal is looked up from the app (`--app` if you renamed it, or give it with `--app-sp`). The report names your
+warehouse and statement IDs, so keep it out of a public repository: `usage/` is gitignored.
+
+The review attributes runs by the query tags first, then the comment, then the SQL text. Only runs tagged for
+`--env` count; runs tagged for another environment that shares the warehouse are counted apart, and runs matched by
+text alone carry no environment. Every current dataset for `--env` is listed, and "Not run in the window" names the
+ones with no attributed run. Tagged runs are attributed without PII access once the tagged version is deployed; older,
+untagged runs need unmasked text. If most records are `<REDACTED>` and few are tagged, the report warns, and the
+script exits 2 when nothing could be attributed: ask an account admin to add you to `databricks_pii_access`, or have
+someone in it run the review.
+
+Before changing anything, compare the old and new results row for row and the scan bytes, pruning and time for
+equivalent inputs; decision 0023 has the steps. Changes to the tables themselves are DDL for whoever owns them.
+
+The app's application log also has a `dataset_query` line per run, with the dashboard and dataset, statement ID when
+available, elapsed milliseconds (submission, waiting and result download) and outcome. Result-cache hits in the app do
+not generate one, and the line omits SQL text, parameter values, result rows and viewer identity. It only reaches back
+to the last restart. `--app-log <saved log>` cross-checks those statement IDs against the review's attribution.
 [Query history](https://docs.databricks.com/aws/en/sql/user/queries/query-history) ·
 [Query performance insights](https://docs.databricks.com/aws/en/sql/user/queries/performance-insights)
 
 ## Usage
 
-Every page view writes one line to the app log:
+Every usage event writes one line to the app log:
 
 ```
-portal.usage {"event": "view", "env": "prod", "user": "someone@example.com", "ts": 1794300000, "dashboard": "city-trips"}
+portal.usage {"event": "view", "env": "prod", "user": "someone@example.com", "ts": 1794300000, "dashboard": "world-weather"}
+portal.usage {"event": "data", "env": "prod", "user": "someone@example.com", "ts": 1794300005, "dashboard": "world-weather", "detail": "daily city=sydney"}
 ```
 
-Read them with `databricks -p <your-profile> apps logs lakeboard`, or in the app's Logs tab. App logs are
+| Event | When | `detail` |
+|---|---|---|
+| `home` | The portal home page is opened | NULL |
+| `view` | A dashboard is opened | NULL |
+| `genie_ask`, `genie_feedback` | An Ask Genie question, or a thumbs up or down (never the question) | NULL |
+| `data` | A viewer loads a dataset that has parameters, from the cache or not | `<dataset> k=v k=v ...` |
+
+`data` events (decision 0024) record the values bound to the query after defaults, sorted by name, empty ones left
+out, cut at 500 characters, at most once per person, dashboard and detail per 30 minutes. `auth: app` datasets,
+datasets without parameters, warming, snapshot previews and failed or refused loads are not recorded.
+
+Read them with `databricks -p <your-profile> apps logs lakedash`, or in the app's Logs tab. App logs are
 short-lived. For adoption reporting over months, also write the events to a Unity Catalog table. This is off by
 default. To turn it on:
 
 1. Create the table (it needs to be done once, by someone who may create tables in that schema):
    ```sql
-   CREATE TABLE main_prod.governance.lakeboard_usage (
-     event_time TIMESTAMP, event STRING, environment STRING, dashboard STRING, user_email STRING);
+   CREATE TABLE main_prod.governance.lakedash_usage (
+     event_time TIMESTAMP, event STRING, environment STRING, dashboard STRING, user_email STRING,
+     detail STRING COMMENT 'For event = data: the dataset and the filters chosen');
    ```
 2. Name it under `usage_table:` in `src/environments.yml`, per environment.
 3. Run `scripts/grant_app_access.py` for that environment; it adds `SELECT, MODIFY` on the table for the app.
 
 Rows are written in batches every minute. A failed write is logged and dropped; it never affects a page.
+
+**A usage table created before `detail` existed** (decision 0024) needs the column added once, by someone who may
+alter the table:
+
+```sql
+ALTER TABLE main_prod.governance.lakedash_usage
+  ADD COLUMNS (detail STRING COMMENT 'For event = data: the dataset and the filters chosen');
+```
+
+Until then the app keeps writing page events without `detail` and drops `data` events. It logs a warning with this
+statement the first time; restart the app after adding the column.
+
+Which cities people pick on World Weather over the last 4 weeks:
+
+```sql
+SELECT regexp_extract(detail, 'city=(.+?)(?: [a-z_]+=|$)', 1) AS city,
+       count(*)                   AS views,
+       count(DISTINCT user_email) AS people
+FROM main_prod.governance.lakedash_usage
+WHERE event = 'data'
+  AND dashboard = 'world-weather'
+  AND detail LIKE 'daily %'
+  AND event_time >= current_timestamp() - INTERVAL 28 DAYS
+GROUP BY ALL
+ORDER BY views DESC
+```
 
 ## The freshness label
 
@@ -353,7 +426,7 @@ and [Databricks Apps monitoring](https://docs.databricks.com/aws/en/dev-tools/da
 | Map tiles don't appear | The network blocks `tile.openstreetmap.org`. The points still plot |
 | Deployment fails on "Run every dataset" | A view the SQL uses doesn't exist in that environment's catalog yet, or the deploying service principal can't read it |
 | First load of a page is slow | The cache was empty (after a deployment, restart or a scheduled stop), the warehouse was busy, or the views are slow. See [How data refreshes](#how-data-refreshes). Use `cache: shared` with `warm:` if everyone sees the same data, raise `cache_ttl`, or build a pre-aggregated table |
-| No "Ask Genie" bar | The dashboard has no Genie space for this environment (see "Ask Genie" above) |
+| No "Ask Genie" button | The dashboard has no Genie space for this environment (see "Ask Genie" above) |
 | "You can't use Genie for this dashboard yet" | The person lacks `CAN RUN` on the Genie space. Add them (or their group) in the space's Share dialog |
 | "The portal doesn't have your permission to use Genie yet" | The person hasn't consented to the `genie` scope, or the app was deployed without it. Reload the portal; check `user_api_scopes` in `resources/portal.app.yml` |
 | "Genie couldn't answer that. … INSUFFICIENT_PERMISSIONS …" | The person can use the space but lacks `SELECT` on a view it reads. Grant it in Unity Catalog |

@@ -35,3 +35,8 @@ make incremental edits to cached rows. A changed input reruns its dependent quer
 - Refresh all does nothing while any query on the page is in flight and says so, rather than skipping that dataset
   and reporting a partial refresh, or re-running it and duplicating the query.
 - `unix_timestamp` joins the recognized changing expressions, so a dataset using it always reruns on Refresh data.
+
+## See also
+
+Decision 0023 tags every statement with its dataset and adds `scripts/query_review.py`, which reports each dataset's
+performance from `system.query.history`.

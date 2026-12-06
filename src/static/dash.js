@@ -1,8 +1,8 @@
 /* Portal runtime: the Claude Dashboard `dash` API, backed by /api/d/<slug>/data/<id>.
  * Datasets load lazily on first dash.data(id). Rows arrive as strings (like a CSV), so pages convert numbers.
  * Pages written as Claude Dashboard artifacts (`page: artifact`, decision 0011) get the artifact's behaviour where
- * it differs from LakeBoard's own pages: `ARTIFACT` below. static/artifact.js mounts and runs such a page. */
-/* LakeBoard data runtime: the documented `dash` API, backed by /api/d/<slug>/data/<id>.
+ * it differs from LakeDash's own pages: `ARTIFACT` below. static/artifact.js mounts and runs such a page. */
+/* LakeDash data runtime: the documented `dash` API, backed by /api/d/<slug>/data/<id>.
  * Datasets load lazily on first dash.data(id). Rows arrive as strings (like a CSV), so pages convert numbers. */
 (() => {
   const cfg = window.PORTAL;
@@ -104,7 +104,7 @@
       return 'updated';
     } catch (e) {
       if (s.request !== request) return;
-      // An artifact keeps showing the last good data when a refresh fails ("stale"); LakeBoard pages show the error.
+      // An artifact keeps showing the last good data when a refresh fails ("stale"); LakeDash pages show the error.
       if (ARTIFACT && had && mode !== 'load' && !accessDenied) { s.status = 'ok'; s.stale = true; } else s.status = 'error';
       if (accessDenied) { s.data = []; s.columns = []; s.fetchedAt = null; s.stale = false; }
       s.message = String(e.message || e);
@@ -198,7 +198,7 @@
     return value;
   }
 
-  /* dash.loader(id, {fn}): in an artifact it turns a source's raw answer into rows. LakeBoard sources are SQL and
+  /* dash.loader(id, {fn}): in an artifact it turns a source's raw answer into rows. LakeDash sources are SQL and
    * already rows, so fn gets those rows, and its return is used when it is an array. */
   function applyLoader(id, s) {
     const l = loaders[id];
@@ -425,7 +425,7 @@
     const tableKind = (t, fetchedAt) => {
       if (t.kind === 'managed' && t.updated_at != null) {
         const base = `changed ${ago(t.updated_at)} (${when(t.updated_at)})`;
-        return t.updated_at > fetchedAt ? `${base}, ${window.LakeBoardSourceGroups.span(t.updated_at - fetchedAt)} after your data` : base;
+        return t.updated_at > fetchedAt ? `${base}, ${window.LakeDashSourceGroups.span(t.updated_at - fetchedAt)} after your data` : base;
       }
       if (t.kind === 'live') return t.via ? `live (${t.via})` : 'live, federated';
       if (t.kind === 'external') return 'external, change time not tracked';
@@ -466,7 +466,7 @@
           box.append(el('p', 'pn-fresh-note', 'Some sources are read live or aren’t tracked; the time shown covers the tracked tables only.'));
         }
         if (tables.length) {
-          const groups = window.LakeBoardSourceGroups.groupSourceTables(tables, s.fetchedAt);
+          const groups = window.LakeDashSourceGroups.groupSourceTables(tables, s.fetchedAt);
           const det = el('details', 'pn-fresh-tables');
           det.open = openTables.has(id) ? openTables.get(id) : groups.changed.length > 0;
           // Initialization can emit toggle too; only remember an actual change from the rendered state.
@@ -604,7 +604,7 @@
   };
   window.dash = dash;
   /* Drawings start once the page's scripts have run: after static/artifact.js has mounted an artifact page, or once
-   * the document is parsed for a LakeBoard page. */
+   * the document is parsed for a LakeDash page. */
   if (ARTIFACT) dash._artifactReady = () => { draws.start(); notify(); };
   else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => draws.start());
   else draws.start();

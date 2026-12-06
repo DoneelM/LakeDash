@@ -1,8 +1,8 @@
-LakeBoard
+LakeDash
 Copyright 2026 Doneel Maran
 
 This product includes software developed by Doneel Maran
-(https://github.com/DoneelM/LakeBoard).
+(https://github.com/DoneelM/LakeDash).
 
 This product bundles third-party libraries (under src/static/vendor) and a font (under src/static/fonts), each under its own licence:
 - D3 7.9.0 (https://d3js.org), ISC License, Copyright 2010-2023 Mike Bostock

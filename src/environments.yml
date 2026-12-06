@@ -28,14 +28,14 @@ static_catalogs: [samples]
 sections: [Samples, Travel, Retail, Climate, Finance, Operations, Other, Drafts]
 
 # Who may open a dashboard marked `status: draft` in dashboard.yml (for example a Claude artifact just imported),
-# besides the groups the dashboard itself lists under `groups`. `lakeboard-admins` is a placeholder: use your own
+# besides the groups the dashboard itself lists under `groups`. `lakedash-admins` is a placeholder: use your own
 # workspace group. Local runs (scripts/run_local.*) show drafts to the person running them.
-drafts_groups: [lakeboard-admins]
+drafts_groups: [lakedash-admins]
 
 # The name and logo in the left navigation and the browser tab. `logo` is a path under /static (put your file in
 # src/static/brand) or an https URL on one of the image_hosts below. Pages can show it with {{LOGO}}.
 brand:
-  name: LakeBoard
+  name: LakeDash
   logo: /static/brand/logo.svg
 
 # How kit.fmt and the freshness label write numbers and dates. Any BCP 47 locale, e.g. en-GB, de-DE.
@@ -61,8 +61,8 @@ warm:
   times: ["07:00", "13:00"]
   environments: [prod]
 
-# Where page views are recorded, per environment. Environments not listed here only write to the app log.
+# Where usage events (page views, and the filters people pick: decision 0024) are recorded, per environment. Environments not listed here only write to the app log.
 # Create the table first (docs/OPERATIONS.md) and grant the app MODIFY on it (scripts/grant_app_access.py). Example:
 # usage_table:
-#   prod: main_prod.governance.lakeboard_usage
+#   prod: main_prod.governance.lakedash_usage
 usage_table: {}

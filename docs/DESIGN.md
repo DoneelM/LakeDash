@@ -1,4 +1,4 @@
-# LakeBoard: design
+# LakeDash: design
 
 One Databricks App that hosts many dashboards. Each dashboard is a folder of SQL, one HTML page and a
 small manifest, all reviewed and deployed through git. The app's compute is shared, so the cost doesn't grow
@@ -18,7 +18,7 @@ Why each feature and design choice was made, and its limitations, is recorded in
   can build, with any AI coding tool.
 - **Promote like the rest of the platform.** `develop`, `release` and `main` deploy to dev, test and prod, each
   reading its own catalog if you want ([PROMOTION.md](PROMOTION.md)).
-- **Support any coding agent.** Authors follow one shared workflow and target LakeBoard's `dash` and `kit`
+- **Support any coding agent.** Authors follow one shared workflow and target LakeDash's `dash` and `kit`
   APIs. Direct repository authoring and adapted prototypes produce the same dashboard folder. Business authors
   can use Databricks Genie One MCP for data discovery and hand the folder to the data team for hosting.
 
@@ -70,7 +70,7 @@ src/                           ← app source (bundle source_code_path)
   templates/shell.html         the page frame: left navigation, title bar
   dashboards/<slug>/           dashboard.yml, index.html, sql/*.sql, README.md (artifact pages: assets/)
 scripts/                       new_dashboard.py, check.py, run_local.ps1 / run_local.sh, grant_app_access.py,
-                               build_sources_map.py, powerbi_usage.py
+                               build_sources_map.py, powerbi_usage.py, query_review.py
 tests/                         pytest: every dashboard valid; the rules reject what they should
 docs/                          DESIGN, DASHBOARD_WORKFLOW, BUSINESS_AUTHORS, AUTHORING, PROMOTION, MIGRATION,
                                OPERATIONS, decisions/
@@ -110,7 +110,7 @@ switched on), `libs` (extra libraries such as Leaflet), `replaces`, `genie`, and
 - Pages may not load scripts from other sites.
 - `section`, `environments` and `libs` must use values from `src/environments.yml`.
 - `group`, if set, is text of 40 characters at most with no leading or trailing spaces.
-- `page` is `lakeboard` or `artifact`; `assets/` (artifact pages only) holds flat `.js`, `.css`, image and font
+- `page` is `lakedash` or `artifact`; `assets/` (artifact pages only) holds flat `.js`, `.css`, image and font
   files; `status` is `live` or `draft`; `snapshot` needs `todo: true` and a `snapshots/<name>.json` path.
 - A `genie:` block names a 32-character space id per known environment, and is refused alongside `auth: app` data.
 
@@ -119,7 +119,7 @@ switched on), `libs` (extra libraries such as Leaflet), `replaces`, `genie`, and
 | | Dev | Test | Prod |
 |---|---|---|---|
 | Branch | `develop` | `release` | `main` |
-| App | `lakeboard-dev` | `lakeboard-test` | `lakeboard` |
+| App | `lakedash-dev` | `lakedash-test` | `lakedash` |
 | Catalog (example swap) | `main_dev` | `main_test` | `main_prod` |
 | `samples` | `samples` | `samples` | `samples` |
 
@@ -148,7 +148,7 @@ same logo with `{{LOGO}}`. `locale:` sets how numbers and dates are written.
 
 | Concern | How |
 |---|---|
-| Who can open the app | App permission `CAN USE`, granted to the `viewers_group` in `databricks.yml` (default `lakeboard-users`, a placeholder), plus any groups you add per target |
+| Who can open the app | App permission `CAN USE`, granted to the `viewers_group` in `databricks.yml` (default `lakedash-users`, a placeholder), plus any groups you add per target |
 | Who sees a dashboard | `groups` in the manifest; the server checks the user's groups on every page and API call |
 | Drafts | `status: draft`: only `drafts_groups` (src/environments.yml) and the dashboard's own `groups` |
 | What data a user sees | `auth: user` (default): the query runs with the user's token, so UC grants, row filters and masks apply |
@@ -170,7 +170,10 @@ views. The portal then enforces it automatically, for every dashboard and for Ge
   the same result through the usual access and TTL checks, with a body-free 304 on a matching cache hit.
   Refresh all bypasses the result cache for every loaded dataset.
 - **Query profiling:** application logs record the Databricks statement ID, outcome and app-side elapsed time
-  for every dataset execution, including background warming. Use the ID to open the query profile.
+  for every dataset execution, including background warming. Use the ID to open the query profile. Every statement
+  also starts with a `/* lakedash:<slug>/<dataset> <env> */` tag line (`data.query_tag`), so Query History shows which
+  dataset it came from, and `scripts/query_review.py` reports each dataset's performance from
+  `system.query.history` (decision 0023).
 - **Background warming:** `auth: app` datasets are re-run every `cache_ttl`, so slow sources (for example a
   federated table that takes minutes to scan) never block a reader. Shared datasets with a `warm:` list are
   refreshed at the `warm.times` in `src/environments.yml`.
@@ -206,7 +209,7 @@ The title bar tells people how old the data on screen is, so they don't press Re
   and the request is cut off after 10 seconds with the rest marked unknown.
 
 ## Page runtime (`static/dash.js`) and page kit (`static/kit.js`)
-`dash.js` provides LakeBoard's data runtime (originally adapted from the Claude Dashboard `dash` API):
+`dash.js` provides LakeDash's data runtime (originally adapted from the Claude Dashboard `dash` API):
 - **Data:** `data(id)` (lazy fetch, then `{status, data, columns, message, refreshing}`) and `onData(fn)`.
 - **Filters:** `params()`, `setParams()` and `resetParams()`. Changing a parameter that a dataset's SQL uses re-fetches that dataset.
 - **Other:** `allowed(id)`, `env`, `setLink()` (URL hash), `refresh(id)`, `calc()` and `colors`.
@@ -234,17 +237,23 @@ and the `brand:` logo; nothing else. The block also defines the artifact theme t
 when the page loads.
 
 ## Ask Genie
-A dashboard with a `genie:` block ([AUTHORING.md](AUTHORING.md)) gets a chat bar at the bottom of the page, like the
-one on Databricks AI/BI dashboards. The shell adds it (`static/genie.js`); pages don't build their own.
+A dashboard with a `genie:` block ([AUTHORING.md](AUTHORING.md)) gets an "Ask Genie" button, with a genie lamp, at
+the bottom right of the page. The shell adds it (`static/genie.js`, `static/genie.css`); pages don't build their own.
+
+- **A side panel that doesn't cover the dashboard** (decision 0022). The button opens a panel down the right-hand
+  side, `clamp(360px, 30vw, 480px)` wide (`--pg-w`). Opening it adds `pg-docked` to the page, which gives `.pn-main`
+  a right margin the width of the panel, so the dashboard narrows instead of being covered, and fires a window
+  `resize` event (open and close) so charts redraw at the new width. Below 900px wide the panel covers the page.
+  The panel is a `complementary` region, not a dialog; Escape closes it and focus returns to the button.
 
 - **One Genie space per dashboard, per environment.** The manifest names the space id for each environment. No id,
-  no bar. Spaces are built and owned by the data team in the workspace; the portal never creates or changes them.
+  no button. Spaces are built and owned by the data team in the workspace; the portal never creates or changes them.
 - **Genie Conversation API, as the viewer.** The portal's backend calls `start-conversation`, `messages`,
   `get message`, `query-result` and `feedback` for that space with the viewer's own token (the app's `genie` user
   scope), the same way dataset queries use their token. The browser only ever talks to the portal (the CSP is
   unchanged), and the portal never calls Genie as its service principal. If it did, everyone would see whatever the
   app can read, Unity Catalog row filters would stop applying, and Genie's history would show one user for all.
-  For the same reason the bar is refused on dashboards that read data as the app (`auth: app`).
+  For the same reason Ask Genie is refused on dashboards that read data as the app (`auth: app`).
 - **Why Ask Genie uses a curated space rather than Genie One.** Genie One answers across all the data a person
   can see, without a curated space. A dashboard needs answers that use the same views and definitions as its numbers, which is what a curated space
   holds (tables, instructions, example SQL). A general assistant is a separate product decision.
@@ -283,12 +292,12 @@ Two example pipelines do the same thing; use whichever matches your git host.
   `DATABRICKS_HOST` secret (masked in the logs, with its bare host form), a `DATABRICKS_WAREHOUSE_ID` variable and a
   service principal's OAuth secret (`DATABRICKS_CLIENT_ID`, `DATABRICKS_CLIENT_SECRET`), or GitHub OIDC instead of the
   secret. The deploy writes the gitignored `databricks.local.yml` and `src/environments.local.yml` from the host and
-  warehouse id (decision 0010). A `concurrency` group per environment. On `DoneelM/LakeBoard`,
+  warehouse id (decision 0010). A `concurrency` group per environment. On `DoneelM/LakeDash`,
   an environment missing any of the four values fails the job on `main`/`release`/`develop`, naming the keys; forks and unconfigured copies
   skip the deploy and write a "nothing deployed" job summary, so a fresh fork's pushes don't fail.
 - **Azure DevOps** (`azure-pipelines.yml`): the `databricks-service-connection` service connection (a placeholder);
-  hosts come from the `lakeboard-<env>-vars` variable groups. `lockBehavior: sequential` per stage.
-- **Apps:** `lakeboard` (prod), `lakeboard-test`, `lakeboard-dev`.
+  hosts come from the `lakedash-<env>-vars` variable groups. `lockBehavior: sequential` per stage.
+- **Apps:** `lakedash` (prod), `lakedash-test`, `lakedash-dev`.
 
 ## Migrating a Power BI report
 The playbook is in [MIGRATION.md](MIGRATION.md): find the report's users from the Power BI activity log, map the
@@ -310,7 +319,8 @@ reports. The Power BI activity log shows how each report is consumed, which tell
 ## Open questions
 - Unity Catalog metric views for shared measures, so dashboards built by different teams use one definition.
 - Pre-built tables for slow sources, so a page loads in seconds instead of waiting on a scan or a federated query.
-- A usage table in Unity Catalog (`usage_table:`, off by default) for adoption reporting beyond the app log.
+- A usage table in Unity Catalog (`usage_table:`, off by default) for adoption reporting beyond the app log. It
+  records page events and, as `data` events, the filters people pick (decision 0024).
 
 
 ## Reliability additions (decision 0013)

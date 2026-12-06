@@ -26,9 +26,15 @@ def add_assets(folder, files):
 
 
 # ---------- page: artifact and assets/ ----------
+def test_page_lakeboard_is_the_old_name_of_page_lakedash(make_dashboard):
+    """Dashboard folders written before the rename (decision 0025) keep loading."""
+    d = load_dashboard(make_dashboard("old", ONE + "page: lakeboard\n", SQL), env="prod")
+    assert d.errors == [] and d.page_kind == "lakedash"
 
-def test_page_defaults_to_lakeboard_and_accepts_artifact(make_dashboard):
-    assert load_dashboard(make_dashboard("plain", ONE, SQL), env="prod").page_kind == "lakeboard"
+
+
+def test_page_defaults_to_lakedash_and_accepts_artifact(make_dashboard):
+    assert load_dashboard(make_dashboard("plain", ONE, SQL), env="prod").page_kind == "lakedash"
     d = load_dashboard(make_dashboard("art", ONE + "page: artifact\n", SQL), env="prod")
     assert d.errors == [] and d.page_kind == "artifact"
 
@@ -91,7 +97,7 @@ def test_status_draft_and_drafts_settings(make_dashboard):
     d = load_dashboard(make_dashboard("dr", ONE.replace("Samples", "Drafts") + "status: draft\n", SQL), env="prod")
     assert d.errors == [] and d.draft
     assert "Drafts" in SECTIONS
-    assert DRAFTS_GROUPS == ["lakeboard-admins"]
+    assert DRAFTS_GROUPS == ["lakedash-admins"]
     errs = " ".join(load_dashboard(make_dashboard("bad", ONE + "status: hidden\n", SQL), env="prod").errors)
     assert "status must be one of" in errs
 
@@ -100,13 +106,13 @@ def test_draft_visibility(make_dashboard):
     draft = load_dashboard(make_dashboard("dr", ONE + "status: draft\n", SQL), env="prod")
     live = load_dashboard(make_dashboard("lv", ONE, SQL), env="prod")
     owned = load_dashboard(make_dashboard("ow", ONE + "status: draft\ngroups: [finance]\n", SQL), env="prod")
-    admins = ["lakeboard-admins"]
+    admins = ["lakedash-admins"]
     assert can_open_dashboard(user(), live, admins)  # groups: [] = everyone
     assert not can_open_dashboard(user(), draft, admins)  # ...but never for a draft
-    assert can_open_dashboard(user("lakeboard-admins"), draft, admins)
-    assert can_open_dashboard(user("finance"), owned, admins) and can_open_dashboard(user("lakeboard-admins"), owned, admins)
+    assert can_open_dashboard(user("lakedash-admins"), draft, admins)
+    assert can_open_dashboard(user("finance"), owned, admins) and can_open_dashboard(user("lakedash-admins"), owned, admins)
     assert not can_open_dashboard(user("sales"), owned, admins)
-    assert not can_open_dashboard(user("lakeboard-admins"), draft, [])  # an empty drafts_groups means nobody
+    assert not can_open_dashboard(user("lakedash-admins"), draft, [])  # an empty drafts_groups means nobody
     assert can_open_dashboard(user(), draft, admins, local=True)  # a local run shows the developer their drafts
     assert not can_open_dashboard(user("sales"), owned, admins, local=True)  # but still applies the dashboard's groups
 
@@ -157,7 +163,7 @@ def test_snapshot_preview_only_in_a_local_run():
     assert not snapshots.preview_enabled({"PORTAL_LOCAL_PROFILE": "dev"})  # not asked for
     assert not snapshots.preview_enabled({"PORTAL_PREVIEW_SNAPSHOTS": "1"})  # not a local run
     for deployed in ("DATABRICKS_APP_NAME", "DATABRICKS_APP_URL", "DATABRICKS_APP_PORT"):
-        env = {**LOCAL, deployed: "lakeboard"}
+        env = {**LOCAL, deployed: "lakedash"}
         assert is_deployed(env) and not is_local_run(env) and not snapshots.preview_enabled(env)
 
 
@@ -237,7 +243,7 @@ def test_draft_hidden_from_nav_and_refused(portal):
     portal_app, client = portal
     assert client.get("/d/dr").status_code == 403
     assert "/d/dr" not in client.get("/").text
-    portal_app.current_user = lambda request: user("lakeboard-admins")
+    portal_app.current_user = lambda request: user("lakedash-admins")
     home = client.get("/").text
     assert "/d/dr" in home and "pn-draft" in home
     assert client.get("/d/dr").status_code == 200
@@ -253,20 +259,13 @@ def test_todo_dataset_refused_unless_local_preview(portal, monkeypatch):
 
 
 def test_deployed_app_never_turns_on_snapshot_preview(monkeypatch):
-    for k, v in {**LOCAL, "DATABRICKS_APP_NAME": "lakeboard"}.items():
+    for k, v in {**LOCAL, "DATABRICKS_APP_NAME": "lakedash"}.items():
         monkeypatch.setenv(k, v)
     assert not snapshots.preview_enabled()
 
 
-def test_demo_dashboard_is_an_artifact():
-    from portal.registry import DASHBOARDS_DIR
-    d = load_dashboard(DASHBOARDS_DIR / "artifact-demo", env="prod")
-    assert d.errors == [] and d.page_kind == "artifact" and sorted(d.assets) == ["charts.js", "theme.css"]
-    assert all(ds.shared and not ds.todo for ds in d.datasets.values())
-
-
 def test_artifact_tokens_are_defined():
-    """Every design token an artifact may rely on has a LakeBoard definition."""
+    """Every design token an artifact may rely on has a LakeDash definition."""
     static = os.path.join(os.path.dirname(__file__), "..", "src", "static")
     css = "".join(open(os.path.join(static, f), encoding="utf-8").read() for f in ("shell.css", "artifact.css"))
     tokens = ["--color-fg", "--color-fg-muted", "--color-bg", "--color-panel", "--color-border-line", "--color-ok",

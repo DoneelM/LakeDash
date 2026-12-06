@@ -5,6 +5,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import threading
 import time
 from contextlib import contextmanager
@@ -12,10 +13,10 @@ from datetime import date
 from uuid import uuid4
 
 from databricks.sdk import WorkspaceClient
-from databricks.sdk.service.sql import Disposition, Format, StatementParameterListItem, StatementState
+from databricks.sdk.service.sql import Disposition, Format, QueryTag, StatementParameterListItem, StatementState
 
 from .registry import Dashboard, Dataset
-from .settings import WARM, now_local, resolve_default
+from .settings import WARM, current_env, now_local, resolve_default
 
 log = logging.getLogger("portal.data")
 WAREHOUSE_ID = os.getenv("DATABRICKS_WAREHOUSE_ID", "")
@@ -26,12 +27,20 @@ QUERY_TIMEOUT = int(os.getenv("PORTAL_QUERY_TIMEOUT", "600"))  # seconds; the st
 _cache: dict[str, tuple[float, float, dict]] = {}  # key -> (expires, fetched_at, payload)
 _locks: dict[str, threading.Lock] = {}
 _locks_guard = threading.Lock()
+# Every write to _cache and prune's sweep. Reads stay lock-free. A lock-free list(_cache.items()) snapshot is not
+# enough: on Python 3.11 it still raised "dictionary changed size during iteration" under concurrent inserts.
+_cache_guard = threading.Lock()
 
 
 class QueryError(Exception):
     def __init__(self, message: str, code: str = ""):
         super().__init__(message)
         self.code = code
+
+
+def _store(key: str, entry: tuple[float, float, dict]) -> None:
+    with _cache_guard:
+        _cache[key] = entry
 
 
 def _lock(key: str) -> threading.Lock:
@@ -65,9 +74,76 @@ def bind(dashboard: Dashboard, ds: Dataset, raw: dict) -> list[StatementParamete
     return items
 
 
-def run_sql(client: WorkspaceClient, sql: str, params: list[StatementParameterListItem], *, dataset: str = "") -> dict:
+_TAG_UNSAFE = re.compile(r"[^A-Za-z0-9_./:-]")
+_tag_env: str | None = None
+
+
+def _query_env() -> str:
+    """The environment named in query tags: current_env(), resolved once; "unknown" if it can't be resolved."""
+    global _tag_env
+    if _tag_env is None:
+        try:
+            _tag_env = current_env()
+        except ValueError:
+            _tag_env = "unknown"
+    return _tag_env
+
+
+def query_tag(label: str, env: str | None = None) -> str:
+    """`/* lakedash:<label> <env> */`, the first line of every statement LakeDash runs (decision 0023).
+
+    Query history then shows which dashboard and dataset a statement came from (scripts/query_review.py). Only
+    letters, digits and `_ . / : -` are kept, so a label can never close the comment. run_sql also sends the label
+    as query tags (query_tags()), which stay readable where the statement text is masked."""
+    label = _TAG_UNSAFE.sub("", label or "") or "other"
+    env = _TAG_UNSAFE.sub("", env if env is not None else _query_env()) or "unknown"
+    return f"/* lakedash:{label} {env} */"
+
+
+def tagged(sql: str, label: str, env: str | None = None) -> str:
+    """sql with the query tag on its own first line. Parameter markers and the SQL itself are unchanged."""
+    return query_tag(label, env) + "\n" + sql
+
+
+_TAG_VALUE_UNSAFE = re.compile(r"[^A-Za-z0-9_./-]")
+_KIND_PREFIXES = ("check", "compare", "access")  # `<kind>:<slug>/<dataset>` labels
+
+
+def query_tags(label: str, env: str | None = None) -> list[QueryTag]:
+    """The same label as Statement Execution API query tags (decision 0023, change of 2 Dec 2026).
+
+    `system.query.history.query_tags` keeps them for every reader, while `statement_text` (and with it the comment
+    from query_tag) shows `<REDACTED>` to anyone who is not an account admin or in `databricks_pii_access`. Keys:
+    `lakedash_kind` (dataset, check, compare, access, usage, grants, ...), `lakedash_env`, and `lakedash_dataset`
+    (`<slug>/<dataset>`) for dataset, check, compare and access labels. Values keep only letters, digits and
+    `_ . / -`, at most 128 characters (the query tag limit)."""
+    label = _TAG_UNSAFE.sub("", label or "") or "other"
+    kind, _, rest = label.partition(":")
+    if rest and kind in _KIND_PREFIXES:
+        dataset = rest
+    elif "/" in label:
+        kind, dataset = "dataset", label
+    else:
+        kind, dataset = label, ""
+
+    def clean(value: str, default: str) -> str:
+        return _TAG_VALUE_UNSAFE.sub("", value)[:128] or default
+
+    tags = [QueryTag(key="lakedash_kind", value=clean(kind, "other")),
+            QueryTag(key="lakedash_env", value=clean(env if env is not None else _query_env(), "unknown"))]
+    if dataset:
+        tags.append(QueryTag(key="lakedash_dataset", value=clean(dataset, "other")))
+    return tags
+
+
+def run_sql(client: WorkspaceClient, sql: str, params: list[StatementParameterListItem], *, dataset: str = "",
+            tag: str = "") -> dict:
+    """Runs one statement as `client`. `dataset` (slug/id) is logged and tagged; `tag` labels other statements
+    (access checks) in query history without logging them as dataset queries."""
     if not WAREHOUSE_ID:
         raise QueryError("DATABRICKS_WAREHOUSE_ID is not set")
+    label = dataset or tag
+    sql = tagged(sql, label)
     started = time.monotonic()
     statement_id = None
     outcome = "failed"
@@ -75,6 +151,7 @@ def run_sql(client: WorkspaceClient, sql: str, params: list[StatementParameterLi
         r = client.statement_execution.execute_statement(
             statement=sql, warehouse_id=WAREHOUSE_ID, parameters=params or None, wait_timeout="30s",
             disposition=Disposition.INLINE, format=Format.JSON_ARRAY, on_wait_timeout=None,
+            query_tags=query_tags(label),
         )
         statement_id = r.statement_id
         deadline = time.monotonic() + QUERY_TIMEOUT
@@ -108,10 +185,13 @@ def cache_key(dashboard: Dashboard, ds: Dataset, who: str, params: list[Statemen
     return json.dumps([dashboard.slug, ds.id, who, [(p.name, p.value) for p in params]])
 
 
-def fetch(dashboard: Dashboard, ds: Dataset, client: WorkspaceClient, who: str, raw_params: dict, refresh: bool = False) -> dict:
+def fetch(dashboard: Dashboard, ds: Dataset, client: WorkspaceClient, who: str, raw_params: dict, refresh: bool = False,
+          bound: list[StatementParameterListItem] | None = None) -> dict:
+    """`bound`: parameters already bound by the caller (app.py binds once, so the query and its usage event use the
+    same values even across a date boundary for defaults like @today); otherwise they are bound here."""
     if ds.todo:  # not connected yet (decision 0011); app.py serves a local snapshot preview instead, never this
         raise QueryError(f"{ds.id} isn't connected to Databricks yet (todo in dashboard.yml)")
-    params = bind(dashboard, ds, raw_params)
+    params = bound if bound is not None else bind(dashboard, ds, raw_params)
     key = cache_key(dashboard, ds, who, params)
     hit = _cache.get(key)
     if hit and not refresh and hit[0] > time.time():
@@ -127,15 +207,15 @@ def fetch(dashboard: Dashboard, ds: Dataset, client: WorkspaceClient, who: str, 
         # A fresh validator per result: fetched_at can repeat within one clock tick (about 15 ms on Windows), and a
         # repeated ETag would let a client keep a superseded result after a refresh replaced it.
         payload = {**payload, "etag": uuid4().hex}
-        _cache[key] = (now + ds.cache_ttl, now, payload)
+        _store(key, (now + ds.cache_ttl, now, payload))
         return {**payload, "fetched_at": now, "expires_at": now + ds.cache_ttl, "cached": False}
 
 
 def prune() -> None:
     now = time.time()
-    for k, v in list(_cache.items()):  # a snapshot: worker threads insert while this runs
-        if v[0] < now - 3600:
-            _cache.pop(k, None)
+    with _cache_guard:  # writers wait for the sweep, which only touches memory
+        for k in [k for k, v in _cache.items() if v[0] < now - 3600]:
+            del _cache[k]
     with _locks_guard:  # never a lock whose key is cached or mid-fetch, or fetch() could run one key twice
         for k in [k for k, lock in _locks.items() if k not in _cache and not lock.locked()]:
             del _locks[k]

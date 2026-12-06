@@ -25,7 +25,7 @@ ENVIRONMENTS: dict[str, dict] = _CFG["environments"]
 CATALOGS: dict[str, dict] = _CFG["catalogs"]
 SECTIONS: list[str] = _CFG["sections"]
 # Who may open a dashboard marked `status: draft`, besides the dashboard's own `groups`.
-DRAFTS_GROUPS: list[str] = [str(g) for g in (_CFG["drafts_groups"] if "drafts_groups" in _CFG else ["lakeboard-admins"]) or []]
+DRAFTS_GROUPS: list[str] = [str(g) for g in (_CFG["drafts_groups"] if "drafts_groups" in _CFG else ["lakedash-admins"]) or []]
 # Catalogs whose data never changes (the freshness label gives their tables no time). Holds each name and, for an
 # allowed catalog, its dev and test names too, because /sources sees the SQL after the catalog swap.
 STATIC_CATALOGS: frozenset[str] = frozenset(
@@ -35,7 +35,7 @@ LIBS: dict[str, dict] = _CFG.get("libs") or {}
 IMAGE_HOSTS: list[str] = _CFG.get("image_hosts") or []
 WARM: dict = _CFG.get("warm") or {}
 USAGE_TABLES: dict[str, str] = _CFG.get("usage_table") or {}
-BRAND: dict = {"name": "LakeBoard", "logo": "/static/brand/logo.svg", **(_CFG.get("brand") or {})}
+BRAND: dict = {"name": "LakeDash", "logo": "/static/brand/logo.svg", **(_CFG.get("brand") or {})}
 LOCALE: str = str(_CFG.get("locale") or "en-US")
 TIMEZONE: str = str(WARM.get("timezone") or "UTC")  # IANA zone for date defaults, warm times and the freshness label
 DATE_TOKENS = ("@today", "@week_start", "@week_end")  # allowed as the default of a DATE parameter

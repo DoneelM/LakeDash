@@ -47,3 +47,4 @@ removes the bar. The `genie` scope is in `resources/portal.app.yml`.
 - [DESIGN.md](../DESIGN.md) "Ask Genie"; [OPERATIONS.md](../OPERATIONS.md) "Ask Genie"; [AUTHORING.md](../AUTHORING.md)
   "Ask Genie (optional)"
 - `src/portal/genie.py`, `src/static/genie.js`, `src/static/dash.js` (`genieContext`)
+- Decision 0022 replaced the chat bar with a button and a side panel; the rest of this record is unchanged.

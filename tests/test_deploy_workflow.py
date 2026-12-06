@@ -12,6 +12,7 @@ from portal import settings
 ROOT = Path(__file__).resolve().parent.parent
 STEPS = yaml.safe_load((ROOT / ".github/workflows/deploy.yml").read_text(encoding="utf-8"))["jobs"]["deploy"]["steps"]
 HOST = "https://dbc-0123abcd-4567.cloud.databricks.com/"
+OFFICIAL_ID = "1461077576"  # DoneelM/LakeDash (was LakeBoard): github.repository_id survives renames
 
 
 def step(name: str) -> str:
@@ -21,7 +22,7 @@ def step(name: str) -> str:
 def run(name: str, tmp_path: Path, **env):
     out, summary, genv = tmp_path / "out", tmp_path / "summary", tmp_path / "env"
     base = {"PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}", "TARGET": "dev",
-            "GITHUB_OUTPUT": str(out), "GITHUB_STEP_SUMMARY": str(summary), "GITHUB_ENV": str(genv), "REPO": "DoneelM/LakeBoard", "BRANCH": "develop",
+            "GITHUB_OUTPUT": str(out), "GITHUB_STEP_SUMMARY": str(summary), "GITHUB_ENV": str(genv), "REPO": "DoneelM/LakeDash", "REPO_ID": OFFICIAL_ID, "BRANCH": "develop",
             "DATABRICKS_HOST": HOST, "DATABRICKS_WAREHOUSE_ID": "abc123def456", "HAS_CLIENT_ID": "true", "HAS_CLIENT_SECRET": "true"}
     base.update(env)
     r = subprocess.run(["bash", "-e", "-c", step(name)], cwd=tmp_path, env=base, text=True, capture_output=True, check=False)
@@ -94,12 +95,12 @@ def test_oidc_needs_no_client_secret(tmp_path):
 
 
 def test_a_fork_with_a_host_still_deploys(tmp_path):
-    r, out = run(CHECK, tmp_path, REPO="someone/LakeBoard", DATABRICKS_WAREHOUSE_ID="", HAS_CLIENT_SECRET="false")
+    r, out = run(CHECK, tmp_path, REPO="someone/LakeDash", REPO_ID="42", DATABRICKS_WAREHOUSE_ID="", HAS_CLIENT_SECRET="false")
     assert r.returncode == 0 and "ready=true" in out
 
 
 def test_a_fork_without_a_host_skips_the_deploy(tmp_path):
-    r, out = run(CHECK, tmp_path, REPO="someone/LakeBoard", DATABRICKS_HOST="")
+    r, out = run(CHECK, tmp_path, REPO="someone/LakeDash", REPO_ID="42", DATABRICKS_HOST="")
     assert r.returncode == 0 and "ready=false" in out
 
 
@@ -121,5 +122,12 @@ def test_local_files_carry_the_workspace_and_the_app_matches_its_host(tmp_path, 
 def test_the_workspace_files_stay_out_of_git_and_dev_keeps_the_existing_app_name():
     assert "*.local.yml" in (ROOT / ".gitignore").read_text().split()
     bundle = yaml.safe_load((ROOT / "databricks.yml").read_text(encoding="utf-8"))
-    assert bundle["targets"]["dev"]["variables"]["app_name"] == "lakeboard-dev"
-    assert "'lakeboard-dev'" in yaml.safe_load((ROOT / ".github/workflows/deploy.yml").read_text())["jobs"]["deploy"]["env"]["APP_NAME"]
+    assert bundle["targets"]["dev"]["variables"]["app_name"] == "lakedash-dev"
+    assert "'lakedash-dev'" in yaml.safe_load((ROOT / ".github/workflows/deploy.yml").read_text())["jobs"]["deploy"]["env"]["APP_NAME"]
+
+
+def test_the_official_repo_is_known_by_id_under_any_name(tmp_path):
+    """Renamed or moved to an organisation, the official repo still fails on a missing value (decision 0025)."""
+    for name in ("DoneelM/LakeBoard", "DoneelM/LakeDash", "some-org/LakeDash"):
+        r, out = run(CHECK, tmp_path, REPO=name, DATABRICKS_HOST="")
+        assert r.returncode == 1 and "ready=" not in out and "DATABRICKS_HOST" in r.stdout

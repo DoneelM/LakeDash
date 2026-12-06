@@ -1,7 +1,7 @@
 # Travel Operations
 
-A personal LakeBoard showcase by Doneel Maran over the fixed public `samples.wanderbricks` data. It is a new
-operating view, not a migration of an employer dashboard. It runs as an ordinary LakeBoard dashboard folder and
+A personal LakeDash showcase by Doneel Maran over the fixed public `samples.wanderbricks` data. It is a new
+operating view, not a migration of an employer dashboard. It runs as an ordinary LakeDash dashboard folder and
 needs no extra service, API key or app.
 
 ## Views and interactions
@@ -20,7 +20,7 @@ needs no extra service, API key or app.
   and filter controls. Exit with the button or Escape. It does not request fullscreen or run an automatic refresh.
 - Tabs support Left/Right, Home/End and URL fragments. Reporting year reaches SQL; country, destination and saved
   scope filter destination aggregates in the browser. Only the property query also takes a destination parameter.
-- Loading, empty, query-error and truncated-result messages are explicit. Layout and colours follow LakeBoard's
+- Loading, empty, query-error and truncated-result messages are explicit. Layout and colours follow LakeDash's
   light/dark theme and work at phone width.
 
 ## Definitions

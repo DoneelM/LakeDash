@@ -1,4 +1,4 @@
-name: lakeboard-$(Date:yyyyMMdd)$(Rev:.r)
+name: lakedash-$(Date:yyyyMMdd)$(Rev:.r)
 
 # Example Azure DevOps pipeline (the GitHub Actions equivalent is .github/workflows/deploy.yml):
 #   Push to develop  -> checks + deploy DEV
@@ -8,7 +8,7 @@ name: lakeboard-$(Date:yyyyMMdd)$(Rev:.r)
 # Replace the placeholders before use:
 #   - databricks-service-connection: an Azure Resource Manager service connection for a service principal that can
 #     deploy bundles and apps in each workspace.
-#   - lakeboard-dev-vars / lakeboard-test-vars / lakeboard-prod-vars: variable groups, each supplying DATABRICKS_HOST
+#   - lakedash-dev-vars / lakedash-test-vars / lakedash-prod-vars: variable groups, each supplying DATABRICKS_HOST
 #     (https://<workspace host>).
 # Each deploy stage has `lockBehavior: sequential`, so two runs never deploy to the same environment at once (each
 # environment is one branch, one stage); the second waits for the first. See docs/decisions/0005.
@@ -73,14 +73,14 @@ stages:
   dependsOn: Validate
   condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(variables['Build.SourceBranch'], 'refs/heads/develop'))
   variables:
-    - group: lakeboard-dev-vars
+    - group: lakedash-dev-vars
   jobs:
   - job: deploy_dev
     steps:
     - template: pipelines/deploy-steps.yml
       parameters:
         target: dev
-        appName: lakeboard-dev
+        appName: lakedash-dev
         keepRunning: ${{ parameters.keepDevRunning }}
 
 # =========================
@@ -92,14 +92,14 @@ stages:
   dependsOn: Validate
   condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(variables['Build.SourceBranch'], 'refs/heads/release'))
   variables:
-    - group: lakeboard-test-vars
+    - group: lakedash-test-vars
   jobs:
   - job: deploy_test
     steps:
     - template: pipelines/deploy-steps.yml
       parameters:
         target: test
-        appName: lakeboard-test
+        appName: lakedash-test
         keepRunning: ${{ parameters.keepTestRunning }}
 
 # =========================
@@ -111,12 +111,12 @@ stages:
   dependsOn: Validate
   condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
   variables:
-    - group: lakeboard-prod-vars
+    - group: lakedash-prod-vars
   jobs:
   - job: deploy_prod
     steps:
     - template: pipelines/deploy-steps.yml
       parameters:
         target: prod
-        appName: lakeboard
+        appName: lakedash
         keepRunning: true

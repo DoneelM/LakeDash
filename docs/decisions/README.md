@@ -66,3 +66,8 @@ this repository.
 | [0018](0018-publishing-guards.md) | Publishing guards: reviewed pages and shared SQL, groups for app data, credential-free PR checks | Accepted |
 | [0019](0019-fail-closed-host-resolution.md) | Fail closed when the workspace host is unmatched or, in a deployed app, empty | Accepted |
 | [0020](0020-deploy-updates-an-existing-app.md) | Deploy updates an app that already exists | Accepted |
+| [0021](0021-kit-motion-and-city-trips-flagship.md) | Dashboards that lead with a finding: kit upgrade, City Trips flagship, TPC-H samples removed | Accepted |
+| [0022](0022-ask-genie-side-panel.md) | Ask Genie: a button at the bottom right and a side panel that doesn't cover the dashboard | In progress |
+| [0023](0023-query-review.md) | Query review: tag every statement and report dataset performance from query history | In progress |
+| [0024](0024-usage-records-dataset-filters.md) | Usage records the filters people pick (`data` events) | In progress |
+| [0025](0025-rename-to-lakedash.md) | Rename LakeBoard to LakeDash | Accepted |

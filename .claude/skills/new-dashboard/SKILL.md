@@ -1,6 +1,6 @@
 ---
 name: new-dashboard
-description: Add a dashboard to LakeBoard, or move a Power BI report into it. Use when asked to create, build or migrate a dashboard or report in this repository.
+description: Add a dashboard to LakeDash, or move a Power BI report into it. Use when asked to create, build or migrate a dashboard or report in this repository.
 ---
 
 # Add a dashboard to the portal

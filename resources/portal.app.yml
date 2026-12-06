@@ -2,7 +2,7 @@ resources:
   apps:
     portal:
       name: ${var.app_name}
-      description: LakeBoard - git-managed dashboards on the lakehouse. See docs/DESIGN.md.
+      description: LakeDash - git-managed dashboards on the lakehouse. See docs/DESIGN.md.
       source_code_path: ../src
       user_api_scopes:
         - sql                       # run dashboard queries as the signed-in user

@@ -165,15 +165,16 @@ def report(result: dict, slug: str, ds: str, saved: str, tolerance: float) -> li
     return lines
 
 
-def run_query(profile: str | None, warehouse: str, sql: str, params: list[dict]) -> dict:
-    """Runs one statement like the portal does (portal/data.py run_sql), all rows."""
+def run_query(profile: str | None, warehouse: str, sql: str, params: list[dict], query_tags: list | None = None) -> dict:
+    """Runs one statement like the portal does (portal/data.py run_sql), all rows. query_tags: portal.data.query_tags."""
     from databricks.sdk import WorkspaceClient
     from databricks.sdk.service.sql import Disposition, Format, StatementParameterListItem, StatementState
 
     w = WorkspaceClient(profile=profile) if profile else WorkspaceClient()
     items = [StatementParameterListItem(name=p["name"], type=p["type"], value=p["value"]) for p in params]
     r = w.statement_execution.execute_statement(statement=sql, warehouse_id=warehouse, parameters=items or None,
-                                                wait_timeout="30s", disposition=Disposition.INLINE, format=Format.JSON_ARRAY)
+                                                wait_timeout="30s", disposition=Disposition.INLINE, format=Format.JSON_ARRAY,
+                                                query_tags=query_tags)
     while r.status.state in (StatementState.PENDING, StatementState.RUNNING):
         time.sleep(3)
         r = w.statement_execution.get_statement(r.statement_id)
@@ -242,7 +243,9 @@ def main(argv: list[str] | None = None) -> int:
         overrides[k.strip()] = v
     try:
         sql, params, snapshot, saved = load(a.slug, a.dataset, a.env, overrides)
-        live = run_query(a.profile, a.warehouse, sql, params)
+        from portal.data import query_tags, tagged  # the query tags: counted apart in query history (decision 0023)
+        label = f"compare:{a.slug}/{a.dataset}"
+        live = run_query(a.profile, a.warehouse, tagged(sql, label, a.env), params, query_tags(label, a.env))
     except SystemExit as e:
         print(f"error: {e}", file=sys.stderr)
         return 2

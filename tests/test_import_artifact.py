@@ -92,13 +92,13 @@ def test_databricks_call_becomes_parameterised_sql(imported):
     assert "f.country = :country" in sql and "t.dateTime >= :start_date" in sql
     assert "{{" not in sql
     assert not sql.rstrip().endswith(";")
-    assert "not enforced: enum" in sql  # the rule LakeBoard's typed params don't check
+    assert "not enforced: enum" in sql  # the rule LakeDash's typed params don't check
     assert ia.sql_problems(sql) == []
     assert "todo" not in m["datasets"]["sales"]
 
 
 def test_blank_inside_a_longer_literal_becomes_concat():
-    sql, names, notes, bare = ia.to_lakeboard_sql("SELECT * FROM samples.x.y WHERE n LIKE '%{{q}}%' AND k = {{k}};")
+    sql, names, notes, bare = ia.to_lakedash_sql("SELECT * FROM samples.x.y WHERE n LIKE '%{{q}}%' AND k = {{k}};")
     assert "concat('%', :q, '%')" in sql and "k = :k" in sql and names == ["k", "q"]
     assert notes and bare == ["k"]
 
@@ -154,7 +154,7 @@ def test_recovered_sql_that_breaks_the_rules_is_kept_as_comments(bundle_copy, tm
     sql = (folder / "sql" / "reviews.sql").read_text(encoding="utf-8")
     assert all(ln.startswith("--") for ln in sql.splitlines())
     assert "IMPORT CHECK FAILED" in sql and "finance_prod" in sql
-    assert any("fails LakeBoard's SQL rules" in ln for ln in lines)
+    assert any("fails LakeDash's SQL rules" in ln for ln in lines)
     assert any("'nope', which is not a dataset" in ln for ln in lines)
     from portal.registry import load_dashboard
     assert load_dashboard(folder, env="prod").errors == []  # the draft still loads
