@@ -159,7 +159,6 @@
   const parseDay = (s) => new Date(String(s).slice(0, 10) + 'T00:00:00');
   const wd = (s) => (parseDay(s).getDay() + 6) % 7;                 // 0 = Monday
   const addDays = (s, n) => { const d = parseDay(s); d.setDate(d.getDate() + n); return iso(d); };
-  const longDay = (s) => parseDay(s).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
   const hourLabel = (hr) => `${pad(hr)}:00`;
   const clock = (hr) => (hr === 0 ? 'midnight' : hr === 12 ? 'noon' : hr < 12 ? `${hr} am` : `${hr - 12} pm`);
   const pct = (v, dp = 0) => { const r = +(v * 100).toFixed(dp); return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r).toFixed(dp)}%`; };
@@ -276,7 +275,7 @@
       const gapText = w.gap ? ` Not one trip was recorded for ${w.gap.len} hours, from ${clock(w.gap.start.hr)} ${DAY_NAMES[w.gap.start.wd]} to ${clock((w.gap.end.hr + 1) % 24)} ${DAY_NAMES[(w.gap.end.hr + 1) === 24 ? (w.gap.end.wd + 1) % 7 : w.gap.end.wd]}.` : '';
       kit.insight(el, {
         eyebrow: w.event ? `What happened · ${w.event.name}` : 'What happened',
-        title: `On ${longDay(w.day)}, taxi trips fell ${Math.round(-w.dev * 100)}% below a normal ${name}.`,
+        title: `On ${kit.fmt.day(w.day)}, taxi trips fell ${Math.round(-w.dev * 100)}% below a normal ${name}.`,
         body: (w.event ? w.event.note : 'The data shows the drop; it does not say why.') + gapText,
         tone: 'warn', stats,
       });
@@ -342,7 +341,7 @@
     const rows = b.hours.filter((r) => r.day >= from && r.day <= to)
       .map((r) => ({ hour_start: r.hour_start, trips: r.trips, normal: b.hourNorm.get(r.wd).get(r.hr) }));
     const ev = w && w.event;
-    document.getElementById('ct-storm-title').textContent = ev ? `The ${ev.label.toLowerCase()}, hour by hour` : w ? `Around ${longDay(w.day)}, hour by hour` : 'The last week picked, hour by hour';
+    document.getElementById('ct-storm-title').textContent = ev ? `The ${ev.label.toLowerCase()}, hour by hour` : w ? `Around ${kit.fmt.day(w.day)}, hour by hour` : 'The last week picked, hour by hour';
     document.getElementById('ct-storm-sub').textContent = 'Each point is one hour. Dashed: a normal hour for that weekday and time (median of the whole sample).'
       + (ev && ev.ban ? ' Shaded: the road travel ban.' : '');
     kit.line('#ct-storm', {
