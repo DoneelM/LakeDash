@@ -87,28 +87,27 @@ the schema `lakedash`, which the app creates on first use:
 | `lakedash.item_state` | One row per environment, dashboard and row key: status, owner, latest note, version, who changed it and when |
 | `lakedash.action_log` | Every press, never updated: the button, the resulting status and owner, the note, the person and the time |
 
-**Set it up for an environment** (a person does this; agents don't deploy):
-1. Create a Lakebase project, or use an existing one, with a branch and database for the environment. One database
-   can serve dev, test and prod: every row carries its environment. Databricks Free Edition allows one project.
-2. Attach it to the app and pass the endpoint. In `resources/portal.app.yml`, under `resources:`, add:
-   ```yaml
-        - name: postgres
-          postgres:
-            branch: projects/<project>/branches/<branch>
-            database: projects/<project>/branches/<branch>/databases/<database>
-            permission: CAN_CONNECT_AND_CREATE
-   ```
-   and in `src/app.yaml`, under `env:`:
-   ```yaml
-     - name: LAKEBASE_ENDPOINT
-       valueFrom: postgres
-   ```
-   The app then gets `PGHOST`, `PGUSER`, `PGDATABASE` and `PGPORT` from the resource and generates its own password
-   (an OAuth token, renewed every 40 minutes). This is the configuration `DoneelM/machine-worklist` deploys with;
-   check it with `databricks bundle validate` before the first deploy, as the bundle syntax for Lakebase resources is
-   still changing.
-3. Deploy as usual. The first action creates the schema. Until then, and wherever these settings are missing, the
-   dashboards load, their buttons are disabled and the app log says "dashboard actions are off".
+**Set it up for an environment** (a person does this; agents don't deploy or grant):
+1. **One Lakebase project, one branch per environment.** For example project `lakedash`, a database `lakedash` on its
+   `production` branch, and branches `dev` and `test` made from `production` (branches are copy-on-write, so they cost
+   little until they hold data). Each branch has its own compute. Don't point two environments at one database: each
+   app runs as its own service principal, the first one to act creates and owns the `lakedash` schema, and the others
+   then can't write to it. Databricks Free Edition allows one project, which this layout fits.
+2. **Let the deployer attach it.** Whoever deploys the bundle (in CI, the deploying service principal) needs
+   **Can manage** on the Lakebase project: in the Lakebase app, the project's **Permissions**, or
+   `PATCH /api/2.0/permissions/database-projects/<project>` with that principal and `CAN_MANAGE`.
+3. **Name the branch for the environment.** In GitHub, Settings > Environments > `dev` (and `test`, `prod`) >
+   Variables, add `LAKEBASE_BRANCH` = `projects/<project>/branches/<branch>`. Add `LAKEBASE_DATABASE` only if the
+   database isn't called `lakedash` (`projects/<project>/branches/<branch>/databases/<database>`). The deploy then
+   adds the app's `postgres` resource (Can connect and create) and `LAKEBASE_ENDPOINT` to that deploy's copy of
+   `src/app.yaml`. Nothing is committed, so an environment without the variable, or a fork, deploys as before.
+   Azure DevOps, or a deploy by hand: add the same resource in `databricks.local.yml` under
+   `targets.<target>.resources.apps.portal.resources` (the list is appended to, so the SQL warehouse stays), and the
+   `LAKEBASE_ENDPOINT` entry with `valueFrom: postgres` under `env:` in `src/app.yaml`.
+4. **Deploy as usual.** Databricks creates a Postgres role for the app and grants it connect and create on the
+   database; the app reads `PGHOST`, `PGUSER`, `PGDATABASE` and `PGPORT` from the resource and generates its own
+   password (an OAuth token, renewed every 40 minutes). The first action creates the schema. Until then, and
+   wherever these settings are missing, the dashboards load with their buttons disabled.
 
 **Who can do what.** Opening the dashboard shows the saved state of the rows in that person's own result. Pressing a
 button also needs membership of `actions: groups` (and the button's `groups`). Postgres permissions don't decide

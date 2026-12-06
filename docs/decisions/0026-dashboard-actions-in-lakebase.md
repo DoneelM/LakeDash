@@ -33,6 +33,11 @@ project is developed against.
 - **Browser:** `dash.actions` (state, `item`, `run`, `history`) and `kit.actions` / `kit.statusTag`.
 - **Optional per environment.** Without a Lakebase connection (`LAKEBASE_ENDPOINT` plus the resource's `PG*`
   variables, or `LAKEDASH_PG_DSN` locally) the dashboards load with their buttons disabled.
+- **One Lakebase branch per environment, wired by the deploy.** A GitHub environment variable `LAKEBASE_BRANCH` makes
+  the deploy add the app's `postgres` resource and `LAKEBASE_ENDPOINT`, in the same generated files that already
+  carry the workspace host (decision 0010), so nothing workspace-specific is committed and forks deploy unchanged.
+  Environments get separate branches, not one shared database, because each app's service principal would otherwise
+  find the `lakedash` schema owned by another app.
 - **Sample:** `support-worklist`, on `samples.wanderbricks.customer_support_logs`.
 
 ## Why
@@ -53,8 +58,10 @@ project is developed against.
 - **A truncated result** (over `PORTAL_MAX_ROWS`) only allows actions on the rows that came back.
 - **One connection per request,** no pool. Fine for a team's worklist; a high-traffic page would need a pool.
 - **No undo or delete.** Reopen is the way back; the log keeps everything.
-- **Not verified on a deployed app yet.** The local tests run against Postgres 16; the Lakebase resource
-  configuration in docs/OPERATIONS.md follows `DoneelM/machine-worklist` and needs a first deploy to confirm.
+- **Not verified on a deployed app yet.** The local tests run against Postgres 16, and `databricks bundle validate`
+  (CLI 1.14.1) accepts the generated resource, but the first deploy with `LAKEBASE_BRANCH` set is the real test.
+- **The deployer needs Can manage on the Lakebase project** to attach it to the app, which is more than deploying
+  needs elsewhere. Grant it on the one project only.
 
 ## Alternatives considered
 - **Write to Delta tables in Unity Catalog.** Keeps one governance model, but every press would be a warehouse
