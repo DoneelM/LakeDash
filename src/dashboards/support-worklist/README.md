@@ -25,5 +25,7 @@ first 280 characters of the guest's first message.
 | Reopen | new | cleared | optional |
 | Add note | unchanged | unchanged | required |
 
-Everyone who can open the dashboard may act (`groups: []`), because it is a sample. Without a Lakebase connection
+Only members of `lakedash-users` may press buttons (`actions: groups`); anyone else who can open the dashboard sees
+the statuses, owners and notes read-only. That is the portal's default viewer group, so it mostly keeps out admins
+who aren't in it. A real worklist should name the team that works it. Without a Lakebase connection
 (docs/OPERATIONS.md, "Dashboard actions") the page still loads and says actions aren't set up.

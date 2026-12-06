@@ -20,7 +20,7 @@ actions:
   dataset: unhappy
   key: ticket_id
   statuses: [new, in_progress, resolved, no_action]   # every chat starts as new
-  groups: []          # a sample: everyone who can open the dashboard may act. List your team's group in real use.
+  groups: [lakedash-users]   # who may press buttons; others see the statuses read-only. For a real worklist, use the team's own group.
   buttons:
     take:      {label: Take it, status: in_progress, owner: me}
     resolve:   {label: Resolved, status: resolved, note: required}
