@@ -110,7 +110,7 @@ dashboard's own content. Two libraries are always available:
 
 | Call | What it does |
 |---|---|
-| `kit.fmt.num / money / compact / pct / date / month / text` | Formatting in the portal's `locale` (src/environments.yml); blanks show as "–" |
+| `kit.fmt.num / money / compact / pct / date / day / month / text` | Formatting in the portal's `locale` (src/environments.yml); blanks show as "–" |
 | `kit.num(v)` | Text to number (`null` when blank) |
 | `kit.h('div', {class: 'x'}, 'text', child)` | Builds an element. Values are always inserted as text, never as HTML |
 | `kit.ready(el, ...datasets)` | Shows "Loading…" or the error in `el` and returns `false` until every dataset is ready |

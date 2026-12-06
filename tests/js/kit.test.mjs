@@ -58,12 +58,14 @@ test('fmt', () => {
   assert.equal(fmt.compact(-1500), '-2k');
   assert.equal(fmt.pct(0.256), '25.6%');
   assert.equal(fmt.date('2024-03-05'), new Date('2024-03-05T00:00:00').toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' }));
+  assert.equal(fmt.day('2016-01-23'), new Date('2016-01-23T00:00:00').toLocaleDateString('en-NZ', { weekday: 'long', day: 'numeric', month: 'long' }));
+  assert.equal(fmt.day('2016-01-23T14:30:00'), fmt.day('2016-01-23'));
   assert.equal(fmt.month('2024-03'), new Date('2024-03-01T00:00:00').toLocaleDateString('en-NZ', { month: 'short', year: 'numeric' }));
   assert.equal(fmt.text('x'), 'x');
 });
 
 test('fmt gives an en dash for null, empty and NaN', () => {
-  for (const f of [fmt.num, fmt.money, fmt.compact, fmt.pct, fmt.date, fmt.month]) for (const v of [null, '', NaN]) assert.equal(f(v), '–');
+  for (const f of [fmt.num, fmt.money, fmt.compact, fmt.pct, fmt.date, fmt.day, fmt.month]) for (const v of [null, '', NaN]) assert.equal(f(v), '–');
   assert.equal(fmt.text(null), '–');
   assert.equal(fmt.text(''), '–');
 });
