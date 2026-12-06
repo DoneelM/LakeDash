@@ -1,0 +1,116 @@
+<style>
+/* Own classes and ids start with sw- so they can't clash with the shell. Colours come from the theme variables. */
+.sw-layout { display: grid; gap: 12px; grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 1fr); align-items: start; margin-top: 12px; }
+@media (max-width: 900px) { .sw-layout { grid-template-columns: 1fr; } }
+.sw-detail { position: sticky; top: 12px; }
+.sw-msg { margin: 0 0 12px; padding: 10px 12px; background: var(--color-bg); border: 1px solid var(--color-border-line); font-size: 14px; line-height: 1.45; }
+.sw-meta { margin: 0 0 10px; font-size: 12.5px; color: var(--color-fg-muted); }
+.sw-hint { color: var(--color-fg-muted); font-size: 13px; margin: 0; }
+.sw-off { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--color-warn); background: var(--color-panel); font-size: 13px; }
+#sw-table td:first-child { white-space: nowrap; }
+.kit-table tr[aria-selected="true"] td { background: color-mix(in srgb, var(--brand) 12%, transparent); }
+</style>
+
+<div class="kit-page">
+  <span class="kit-eyebrow">Sample · Dashboard actions</span>
+  <h1>Support Worklist</h1>
+  <p class="kit-sub">Support chats where the guest ended unhappy, from Databricks <code>samples.wanderbricks</code>. Take a chat, follow it up and record what happened. The status, owner and notes are saved in Lakebase; the chats themselves are only read from Unity Catalog.</p>
+  <p class="sw-off" id="sw-off" hidden></p>
+
+  <div id="sw-tiles" data-source="unhappy"></div>
+  <div id="sw-filters" style="margin-top:12px"></div>
+
+  <div class="sw-layout">
+    <section class="kit-card" data-source="unhappy">
+      <h2>Chats to work through</h2>
+      <p class="kit-card-sub">Newest first. Pick a chat to see it and act on it.</p>
+      <div id="sw-table"></div>
+    </section>
+    <section class="kit-card sw-detail" aria-live="polite">
+      <h2 id="sw-detail-title">Pick a chat</h2>
+      <div id="sw-detail"><p class="sw-hint">Choose a row in the list to see the guest's message, its status and what you can do.</p></div>
+    </section>
+  </div>
+</div>
+
+<script>
+(() => {
+  const { h, fmt } = kit;
+  const acts = dash.actions;
+  let picked = null;
+  let filt = { status: '', topic: '', owner: '', q: '' };
+
+  const bar = kit.filters('#sw-filters', [
+    { id: 'status', label: 'Status', type: 'select', all: 'Any status', options: acts.statuses.map((s) => ({ value: s, label: kit.statusText(s) })) },
+    { id: 'owner', label: 'Owner', type: 'select', all: 'Anyone', options: [{ value: 'me', label: 'Me' }, { value: 'nobody', label: 'Nobody' }] },
+    { id: 'topic', label: 'Topic', type: 'select', all: 'All topics', options: [] },
+    { id: 'q', label: 'Search', type: 'search' },
+  ], (v) => { filt = { ...filt, ...v }; draw(); });
+
+  const withState = (rows) => rows.map((r) => ({ ...r, _state: acts.item(r.ticket_id) }));
+
+  function draw() {
+    const res = dash.data('unhappy');
+    const st = acts.state();
+    const off = document.getElementById('sw-off');
+    off.hidden = st.status !== 'off' && st.status !== 'error';
+    off.textContent = st.status === 'off' ? 'Actions aren’t set up in this environment yet, so statuses can’t be saved. The list still works.'
+      : st.status === 'error' ? `Couldn’t load the saved statuses: ${st.message}` : '';
+    if (!kit.ready('#sw-table', res)) { kit.ready('#sw-tiles', res); return; }
+    const rows = withState(res.data);
+
+    const topics = [...new Set(rows.map((r) => r.topic))].sort();
+    bar.options('topic', topics);
+
+    const count = (fn) => rows.reduce((a, r) => a + (fn(r) ? 1 : 0), 0);
+    const last = acts.statuses.length - 1;
+    kit.tiles('#sw-tiles', [
+      { label: 'Chats in the list', value: fmt.num(rows.length), note: 'guest ended unhappy' },
+      { label: kit.statusText(acts.statuses[0]), value: fmt.num(count((r) => r._state.status === acts.statuses[0])), note: 'nobody has acted yet', tone: 'warn' },
+      { label: 'In progress', value: fmt.num(count((r) => r._state.status === 'in_progress')), note: `${fmt.num(count((r) => r._state.status === 'in_progress' && r._state.owner === acts.me))} yours` },
+      { label: 'Closed', value: fmt.num(count((r) => acts.statuses.indexOf(r._state.status) >= 2)), note: `resolved or ${kit.statusText(acts.statuses[last]).toLowerCase()}`, tone: 'ok' },
+    ]);
+
+    const q = (filt.q || '').trim().toLowerCase();
+    const shown = rows.filter((r) => (!filt.status || r._state.status === filt.status)
+      && (!filt.topic || r.topic === filt.topic)
+      && (!filt.owner || (filt.owner === 'me' ? r._state.owner === acts.me : !r._state.owner))
+      && (!q || [r.ticket_id, r.agent, r.topic, r.first_message, r._state.note].some((v) => String(v || '').toLowerCase().includes(q))));
+
+    kit.table('#sw-table', {
+      rows: shown,
+      max: 200,
+      empty: 'No chats match these filters.',
+      columns: [
+        { key: 'ticket_id', label: 'Chat' },
+        { key: 'opened', label: 'Opened', fmt: fmt.date },
+        { key: 'topic', label: 'Topic' },
+        { key: 'last_tone', label: 'Last tone', fmt: kit.statusText },
+        { key: 'status', label: 'Status', render: (r) => kit.statusTag(r._state.status) },
+        { key: 'owner', label: 'Owner', render: (r) => (r._state.owner ? (r._state.owner === acts.me ? 'You' : r._state.owner) : '–') },
+      ],
+      onRow: (r) => { picked = r.ticket_id; draw(); },
+      csv: 'support-worklist',
+    });
+    for (const tr of document.querySelectorAll('#sw-table tbody tr')) {
+      tr.setAttribute('aria-selected', String(tr.firstChild && tr.firstChild.textContent === picked));
+    }
+
+    const row = picked && rows.find((r) => r.ticket_id === picked);
+    const title = document.getElementById('sw-detail-title');
+    const detail = document.getElementById('sw-detail');
+    if (!row) return;
+    title.textContent = row.ticket_id;
+    let panel = detail.querySelector('.kit-actions');
+    if (!panel || panel.dataset.item !== row.ticket_id) {
+      detail.replaceChildren(
+        h('p', { class: 'sw-meta' }, `${fmt.date(row.opened)} · ${row.topic} · ${row.agent} · ${fmt.num(row.messages)} messages · last tone ${row.last_tone}`),
+        h('blockquote', { class: 'sw-msg' }, row.first_message + (row.first_message.length >= 280 ? '…' : '')),
+        panel = h('div', { 'data-item': row.ticket_id }));
+    }
+    kit.actions(panel, row.ticket_id);
+  }
+
+  dash.onData(draw);
+})();
+</script>

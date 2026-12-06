@@ -3,3 +3,4 @@ databricks-sdk>=0.115
 pyyaml>=6
 tzdata>=2024.1
 openpyxl>=3.1
+psycopg[binary]>=3.2   # dashboard actions in Lakebase (decision 0026); only connects where it is set up

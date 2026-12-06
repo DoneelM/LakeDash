@@ -48,6 +48,7 @@ works well: it has a serverless starter warehouse, Databricks Apps and the `samp
 | [Travel Operations](src/dashboards/travel-operations/) | `samples.wanderbricks` | Executive overview, saved destinations, property drill-down, guest experience and TV view |
 | [Travel Marketplace](src/dashboards/travel-marketplace/) | `samples.wanderbricks` | Bookings, revenue and seasonality across 42 destinations, drilling down to each property on a map |
 | [Guest Experience](src/dashboards/guest-experience/) | `samples.wanderbricks` | Reviews and support chats: ratings, topics, how the guest's mood changes, agents |
+| [Support Worklist](src/dashboards/support-worklist/) | `samples.wanderbricks` | Unhappy guests' chats to take, resolve and note, saved in Lakebase (dashboard actions) |
 | [Omnichannel Retail](src/dashboards/omnichannel-retail/) | `samples.tpcds_sf1` | Store, catalog and web sales year on year, the holiday peak, hours, returns |
 | [World Weather](src/dashboards/world-weather/) | `samples.accuweather` | Observed weather and a 15-day forecast for 50 cities, on a temperature map |
 
@@ -161,6 +162,9 @@ the optional in-dashboard Ask Genie integration uses a curated Genie agent and i
   whether the source tables have changed since (from Unity Catalog metadata).
 - **Ask Genie** about a dashboard, with the page's filters sent as context. Answers open in a side panel next to the
   dashboard and show the table and the SQL.
+- **Dashboard actions** (optional). People take a row, mark it resolved and add a note; the state is saved in
+  Lakebase, never in Unity Catalog, and each person can only act on rows in their own query result. See the Support
+  Worklist sample.
 - **A page kit** (`kit`): filters, KPI tiles, sortable tables with CSV and Excel export, bars, lines, maps, number
   formats. Light and dark themes from one block of CSS variables; the name, logo and locale are configuration.
 - **Strict browser sandbox.** A Content-Security-Policy keeps pages from loading or sending anything to other sites. Pages can be framed by the app itself and by the workspace (`DATABRICKS_HOST`). Add further https origins, space- or comma-separated, in `FRAME_ANCESTORS` (each must be `https://host` or `https://host:port`, with no path or wildcard). A bad `DATABRICKS_HOST` or `FRAME_ANCESTORS` entry stops the app at start-up. `X-Frame-Options: SAMEORIGIN` is sent only when no other origin is allowed.

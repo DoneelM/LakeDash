@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import MutableHeaders
 
-from portal import access, data, genie, snapshots, sources, usage, xlsx
+from portal import access, actions, data, genie, snapshots, sources, usage, xlsx
 from portal.auth import LOCAL_PROFILE, User, can_open, can_open_dashboard, current_user
 from portal.registry import ASSET_TYPES, Dashboard, load_all
 from portal.settings import (BRAND, DRAFTS_GROUPS, IMAGE_HOSTS, LIBS, LOCALE, SECTIONS, TIMEZONE, WARM, current_env,
@@ -237,6 +237,8 @@ def dashboard_page(request: Request, slug: str):
         config["warm_times"] = list(WARM.get("times", []))
     if d.genie_space(ENV):
         config["genie"] = {"samples": d.genie.sample_questions}
+    if d.actions:  # dashboard actions (decision 0026); state comes from /api/d/<slug>/actions
+        config["actions"] = actions_config(d, user)
     page = d.page.replace("{{LOGO}}", html.escape(str(BRAND["logo"])))
     if d.page_kind == "artifact":
         # The page goes in inert, inside a <template>: nothing in it loads or runs until static/artifact.js mounts it
@@ -404,6 +406,141 @@ async def genie_feedback(request: Request, slug: str, conversation_id: str, mess
         return genie_error(p, slug, "feedback")
     usage.record("genie_feedback", ENV, user.email, d.slug)
     return JSONResponse({"ok": True}, headers={"Cache-Control": "no-store"})
+
+
+# ---------- Dashboard actions (decision 0026): Lakebase only, never Unity Catalog ----------
+# Every read and write is checked against the viewer's own result for the actions dataset, so a person only sees or
+# changes the state of rows Unity Catalog lets them read. The app writes as its service principal and records the
+# signed-in person (verified by current_user) as the actor.
+
+ACTIONS_STORE = actions.store_from_env(app_client)
+if ACTIONS_STORE is None and any(d.actions for d in LIVE.values()):
+    log.info("dashboard actions are off in %s: no Lakebase connection is configured (docs/OPERATIONS.md)", ENV)
+
+
+def actions_config(d: Dashboard, user: User) -> dict:
+    spec = d.actions
+    return {
+        "dataset": spec.dataset, "key": spec.key, "statuses": list(spec.statuses), "enabled": ACTIONS_STORE is not None,
+        "can_act": actions.may_act(user.groups, spec), "me": user.email,
+        "buttons": [{"id": b.id, "label": b.label, "status": b.status, "owner": b.owner, "note": b.note,
+                     "allowed": actions.may_act(user.groups, spec, b)} for b in spec.buttons.values()],
+    }
+
+
+def action_error(e: Exception) -> JSONResponse:
+    if isinstance(e, actions.ActionProblem):
+        body = {"error": str(e)}
+        if e.current is not None:
+            body["current"] = e.current
+        return JSONResponse(body, status_code=e.status, headers={"Cache-Control": "no-store"})
+    if isinstance(e, access.AccessDenied):
+        return JSONResponse({"error": str(e)}, status_code=403, headers={"Cache-Control": "no-store"})
+    return JSONResponse({"error": str(e) or "Couldn't reach the data. Try again shortly."}, status_code=502,
+                        headers={"Cache-Control": "no-store"})
+
+
+def actions_board(request: Request, slug: str):
+    d, user = board_for(request, slug)
+    if not d.actions:
+        raise HTTPException(404, "This dashboard has no actions")
+    ds = d.datasets[d.actions.dataset]
+    if not can_open(user, ds.groups):
+        raise HTTPException(403, "You don't have access to this part of the dashboard")
+    return d, user, ds
+
+
+async def viewer_items(d: Dashboard, ds, user: User, raw: dict) -> set[str]:
+    """The row keys in this viewer's own result for the actions dataset (cached like any dataset read)."""
+    raw = {k: str(v) for k, v in (raw or {}).items() if k in ds.params and v is not None}
+    who = "shared" if ds.shared else user.key
+    await asyncio.to_thread(access.SHARED_ACCESS.check, d, ds, user.client, user.key, raw)
+    payload = await asyncio.to_thread(data.fetch, d, ds, user.client, who, raw, False)
+    columns = payload["columns"]
+    if d.actions.key not in columns:
+        raise actions.ActionProblem(f"The {ds.id} result has no {d.actions.key} column (actions: key in dashboard.yml)", 500)
+    i = columns.index(d.actions.key)
+    return {str(r[i]) for r in payload["rows"] if r[i] is not None}
+
+
+def same_origin_json(request: Request) -> None:
+    """Writes come only from this app's own pages: a JSON request (which a form on another site can't send without
+    the browser asking first) that the browser marks as same-origin."""
+    if request.headers.get("sec-fetch-site", "same-origin") not in ("same-origin", "none"):
+        raise HTTPException(403, "Actions can only be sent from this app")
+    if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
+        raise HTTPException(415, "Send actions as JSON")
+
+
+@app.get("/api/d/{slug}/actions")
+async def actions_state(request: Request, slug: str):
+    """Current state of the rows in the viewer's own result. Rows nobody has acted on are left out."""
+    d, user, ds = actions_board(request, slug)
+    body = actions_config(d, user)
+    if ACTIONS_STORE is None:
+        return JSONResponse({**body, "items": {}, "message": "Actions aren't set up in this environment yet."},
+                            headers={"Cache-Control": "private, no-store"})
+    try:
+        items = await viewer_items(d, ds, user, dict(request.query_params))
+        state = await asyncio.to_thread(ACTIONS_STORE.state, ENV, d.slug, items)
+    except (actions.ActionProblem, access.AccessDenied, access.AccessUnavailable, data.QueryError) as e:
+        return action_error(e)
+    except Exception as e:  # Lakebase unreachable: the dashboard keeps working without its actions
+        log.warning("actions state for %s failed: %s", slug, str(e)[:300])
+        return action_error(Exception("Couldn't reach the actions database. Try again shortly."))
+    return JSONResponse({**body, "items": state}, headers={"Cache-Control": "private, no-store"})
+
+
+@app.get("/api/d/{slug}/actions/history")
+async def actions_history(request: Request, slug: str, item: str):
+    d, user, ds = actions_board(request, slug)
+    if ACTIONS_STORE is None:
+        return JSONResponse({"history": []}, headers={"Cache-Control": "private, no-store"})
+    try:
+        key = actions.clean_item(item)
+        params = {k: v for k, v in request.query_params.items() if k != "item"}
+        if key not in await viewer_items(d, ds, user, params):
+            raise actions.ActionProblem("That row isn't in your data", 404)
+        rows = await asyncio.to_thread(ACTIONS_STORE.history, ENV, d.slug, key)
+    except (actions.ActionProblem, access.AccessDenied, access.AccessUnavailable, data.QueryError) as e:
+        return action_error(e)
+    except Exception as e:
+        log.warning("actions history for %s failed: %s", slug, str(e)[:300])
+        return action_error(Exception("Couldn't reach the actions database. Try again shortly."))
+    return JSONResponse({"history": rows}, headers={"Cache-Control": "private, no-store"})
+
+
+@app.post("/api/d/{slug}/actions/{button_id}")
+async def actions_run(request: Request, slug: str, button_id: str):
+    d, user, ds = actions_board(request, slug)
+    same_origin_json(request)
+    button = d.actions.buttons.get(button_id)
+    if not button:
+        raise HTTPException(404, "Unknown action")
+    if not actions.may_act(user.groups, d.actions, button):
+        raise HTTPException(403, f"You can't use {button.label} on this dashboard")
+    if ACTIONS_STORE is None:
+        return JSONResponse({"error": "Actions aren't set up in this environment yet."}, status_code=503)
+    body = await genie_body(request)  # size-limited JSON object
+    try:
+        item = actions.clean_item(body.get("item"))
+        note = actions.clean_note(body.get("note"))
+        version = body.get("version")
+        if version is not None and (isinstance(version, bool) or not isinstance(version, int) or version < 0):
+            raise actions.ActionProblem("version must be the number the page last saw")
+        params = body.get("params") or {}
+        if not isinstance(params, dict):
+            raise actions.ActionProblem("params must be an object")
+        if item not in await viewer_items(d, ds, user, params):
+            raise actions.ActionProblem("That row isn't in your data", 404)
+        state = await asyncio.to_thread(ACTIONS_STORE.act, ENV, d.slug, d.actions, button, item, user.email, note, version)
+    except (actions.ActionProblem, access.AccessDenied, access.AccessUnavailable, data.QueryError) as e:
+        return action_error(e)
+    except Exception as e:
+        log.warning("action %s on %s failed: %s", button_id, slug, str(e)[:300])
+        return action_error(Exception("Couldn't save that. Try again shortly."))
+    usage.record("action", ENV, user.email, d.slug, button_id)
+    return JSONResponse({"item": item, "state": state}, headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/xlsx")

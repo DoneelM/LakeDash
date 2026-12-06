@@ -544,6 +544,88 @@
     return { update };
   }
 
+  /* Dashboard actions (decision 0026): dash.actions, on dashboards with an `actions:` block. State lives in Lakebase and
+   * only covers rows in this viewer's own result for actions.dataset; it reloads when that dataset's filters change. */
+  function makeActions() {
+    const A = cfg.actions;
+    if (!A) return null;
+    const st = { status: 'idle', items: {}, message: '', key: null, request: null };
+    const base = `/api/d/${encodeURIComponent(cfg.slug)}/actions`;
+    const query = () => {
+      const qs = new URLSearchParams();
+      for (const p of cfg.datasets[A.dataset].params || []) if (params[p] != null && params[p] !== '') qs.set(p, params[p]);
+      return qs;
+    };
+    const bound = () => Object.fromEntries(query());
+    async function load() {
+      const request = Symbol('actions');
+      st.request = request;
+      st.key = keyFor(A.dataset);
+      if (st.status !== 'ok') st.status = 'loading';
+      notify();
+      try {
+        const res = await fetch(`${base}?${query()}`, { credentials: 'same-origin' });
+        const body = await res.json().catch(() => ({ error: res.statusText }));
+        if (st.request !== request) return;
+        if (!res.ok) throw new Error(body.error || body.detail || res.statusText);
+        st.items = body.items || {};
+        st.message = body.message || '';
+        st.status = 'ok';
+      } catch (e) {
+        if (st.request !== request) return;
+        st.status = 'error';
+        st.message = String(e.message || e);
+        console.error('dashboard actions failed:', st.message);
+      } finally {
+        if (st.request === request) notify();
+      }
+    }
+    const blank = () => ({ status: A.statuses[0], owner: null, note: null, version: 0, updated_by: null, updated_at: null });
+    return {
+      enabled: !!A.enabled,
+      canAct: !!A.can_act,
+      me: A.me,
+      key: A.key,
+      dataset: A.dataset,
+      statuses: A.statuses.slice(),
+      buttons: A.buttons.map((b) => ({ ...b })),
+      /* {status: 'idle'|'loading'|'ok'|'error', message}; starts loading on first use, like dash.data. */
+      state() {
+        if (A.enabled && st.key !== keyFor(A.dataset)) load();
+        return { status: A.enabled ? st.status : 'off', message: st.message };
+      },
+      /* The current state of one row: {status, owner, note, version, updated_by, updated_at}. */
+      item(key) {
+        if (A.enabled && st.key !== keyFor(A.dataset)) load();
+        return st.items[String(key)] || blank();
+      },
+      /* Presses a button on a row. Resolves to the row's new state; rejects with a message to show the person. */
+      async run(buttonId, key, note) {
+        key = String(key);
+        const res = await fetch(`${base}/${encodeURIComponent(buttonId)}`, {
+          method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ item: key, note: note || null, version: (st.items[key] || blank()).version, params: bound() }),
+        });
+        const body = await res.json().catch(() => ({ error: res.statusText }));
+        if (body.current) { st.items[key] = body.current; notify(); }
+        if (!res.ok) throw new Error(body.error || body.detail || res.statusText);
+        st.items[key] = body.state;
+        notify();
+        return body.state;
+      },
+      /* The row's history, newest first: [{action, status, owner, note, actor, created_at}]. */
+      async history(key) {
+        const qs = query();
+        qs.set('item', String(key));
+        const res = await fetch(`${base}/history?${qs}`, { credentials: 'same-origin' });
+        const body = await res.json().catch(() => ({ error: res.statusText }));
+        if (!res.ok) throw new Error(body.error || body.detail || res.statusText);
+        return body.history || [];
+      },
+      reload: () => (A.enabled ? load() : Promise.resolve()),
+    };
+  }
+
   const dash = {
     /* Series colours: --chart-1 .. --chart-8 from the theme in shell.css (read once, when the page loads). */
     colors: (() => {
@@ -571,6 +653,7 @@
     onData(fn) { subs.push(fn); try { fn(); } catch (e) { console.error('dashboard callback failed', e); } },
     params: () => { paramsRead++; return { ...params }; },
     env: cfg.env || 'prod',
+    actions: makeActions(),  // null unless dashboard.yml has an actions: block (decision 0026)
     allowed: (id) => !!cfg.datasets[id] && cfg.datasets[id].allowed !== false,
     setParams(upd) {
       const changed = Object.keys(upd).filter((k) => params[k] !== upd[k]);
