@@ -70,7 +70,8 @@ here keep the result sets small and show how `dash.setParams` reloads only the d
 - `libs: [leaflet]` and `kit.map`, with circles sized by a measure drawn on the map `kit.map` returns.
 - `kit.filters`, `kit.tiles`, `kit.table` (sort, CSV, keyboard row pick), `kit.bars`, `kit.line`, `kit.ready`.
 - `data-source` attributes, so each section shows its own loading and refreshing state.
-- `dash.genieContext`: the country filter and the picked franchise go to Genie with each question.
+- `dash.genieContext`: the picked franchise's name goes to Genie with each question. The country filter and the
+  franchise ID are SQL parameters, which Ask Genie sends on its own.
 
 ## Ask Genie
 
@@ -84,7 +85,8 @@ Franchises" (`genie:` in `dashboard.yml`; one space for every environment, as th
 
 Checked on 6 Dec 2026: all franchises, $66,471 from 3,333 transactions (the dashboard's tiles); with Country = Japan
 sent as the dashboard filter, $21,591 from 1,387 transactions (the tiles with Japan picked). Asked for card numbers,
-it answers that the column doesn't exist.
+it answers that the column doesn't exist. The space also tells Genie to answer first and offer other views after,
+rather than open with a clarifying question.
 
 Viewers need `CAN RUN` on the space (its Share dialog, usually the `lakedash-users` group) as well as `SELECT` on
 `samples.bakehouse`; see docs/OPERATIONS.md "Ask Genie".

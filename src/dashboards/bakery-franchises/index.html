@@ -243,7 +243,8 @@
   }
 
   // Tell Ask Genie what is on screen, when the dashboard has a Genie space (see README).
-  if (dash.genieContext) dash.genieContext(() => ({ Country: dash.params().country || 'All countries', Franchise: state.selected ? state.selected.name : '' }));
+  // The country filter is a SQL parameter, which Ask Genie sends on its own; the page adds only the franchise's name.
+  if (dash.genieContext) dash.genieContext(() => ({ Franchise: state.selected ? state.selected.name : '' }));
 
   dash.onData(draw);
   // Charts are sized to their box: redraw them when the window size changes.
