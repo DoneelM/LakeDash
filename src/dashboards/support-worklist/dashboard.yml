@@ -1,0 +1,29 @@
+title: Support Worklist
+description: Support chats where the guest ended unhappy. Take one, follow it up and record the outcome; the status is saved in Lakebase.
+owner: Samples
+section: Travel
+order: 30
+groups: []            # everyone who can open the portal; this is public sample data
+# samples.wanderbricks is Databricks sample data that every user can read, with no row-level security, so one cached
+# result is shared by all viewers. It never changes.
+datasets:
+  unhappy:
+    title: Guests who ended unhappy
+    description: One row per support chat whose guest's last message was negative, with its agent, topic and the start of the guest's first message.
+    sql: sql/unhappy.sql
+    cache: shared
+    cache_ttl: 24h
+    source: "Databricks sample data (samples.wanderbricks.customer_support_logs), chats from October 2022 to July 2025."
+# Dashboard actions (decision 0026): status, owner and notes per chat, written to Lakebase, never to Unity Catalog.
+# People only see and change the state of chats in their own result for `unhappy`.
+actions:
+  dataset: unhappy
+  key: ticket_id
+  statuses: [new, in_progress, resolved, no_action]   # every chat starts as new
+  groups: [lakedash-users]   # who may press buttons; others see the statuses read-only. For a real worklist, use the team's own group.
+  buttons:
+    take:      {label: Take it, status: in_progress, owner: me}
+    resolve:   {label: Resolved, status: resolved, note: required}
+    no_action: {label: No action needed, status: no_action, note: required}
+    reopen:    {label: Reopen, status: new, owner: clear}
+    note:      {label: Add note, note: required}

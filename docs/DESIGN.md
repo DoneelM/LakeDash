@@ -23,7 +23,8 @@ Why each feature and design choice was made, and its limitations, is recorded in
   can use Databricks Genie One MCP for data discovery and hand the folder to the data team for hosting.
 
 ## Non-goals
-- Write-back or data entry.
+- Writing to Unity Catalog, or free-form data entry. Dashboards can record a status, owner and note per row
+  through buttons declared in `dashboard.yml`, kept in Lakebase ([decision 0026](decisions/0026-dashboard-actions-in-lakebase.md)).
 - Pixel-perfect paginated (RDL) output. Paginated reports stay in Power BI or move to scheduled PDF exports.
 - A drag-and-drop authoring UI. Pages are code.
 
@@ -36,15 +37,17 @@ Browser ──SSO──▶ Databricks App (FastAPI, 1 instance per environment)
                    │  /api/d/<slug>/data/<id> runs one dataset → JSON rows (cached)
                    │  /api/d/<slug>/sources   when each dataset's source tables last changed (UC metadata)
                    │  /api/d/<slug>/genie/…   Ask Genie: question → Genie space, poll, feedback
+                   │  /api/d/<slug>/actions…  dashboard actions: saved state, press a button, history (Lakebase)
                    │  /static/…               dash.js runtime, kit.js page kit, genie.js, d3, Leaflet, theme CSS, logo
                    │
                    ├─ user token (x-forwarded-access-token) ─▶ SQL warehouse ─▶ allowed catalogs
                    ├─ user token ─▶ Genie Conversation API ─▶ the dashboard's Genie space
-                   └─ app service principal (auth: app datasets only, e.g. slow federated sources)
+                   ├─ app service principal (auth: app datasets only, e.g. slow federated sources)
+                   └─ app service principal ─▶ Lakebase (Postgres): schema lakedash, action state and log only
 ```
 
-- **One process, no database.** Manifests and SQL are read from disk at start-up. Query results are held in an
-  in-memory TTL cache.
+- **One process.** Manifests and SQL are read from disk at start-up. Query results are held in an in-memory TTL
+  cache. The only thing LakeDash stores is dashboard action state, in Lakebase, where it is set up (decision 0026).
 - **Queries use the Databricks SDK Statement Execution API** with named parameters (`:name`). No extra driver
   is needed, and parameters are always bound, never string-formatted.
 - **The page receives column names plus rows of strings or nulls,** so pages convert numbers with `kit.num`
@@ -63,7 +66,8 @@ src/                           ← app source (bundle source_code_path)
   app.py                       FastAPI routes, left navigation, security headers, usage log
   environments.yml             environments, allowed catalogs, sections, brand, locale, libraries, warm times
   portal/                      settings.py, registry.py (manifests + rules), data.py (queries + cache), auth.py,
-                               genie.py (Ask Genie), sources.py (freshness), usage.py, xlsx.py
+                               genie.py (Ask Genie), actions.py (dashboard actions), sources.py (freshness),
+                               usage.py, xlsx.py
   static/                      dash.js (data runtime), kit.js + kit.css (page kit), genie.js + genie.css,
                                artifact.js + artifact.css (Claude artifact pages), shell.css (theme), vendor/,
                                brand/logo.svg
@@ -113,6 +117,8 @@ switched on), `libs` (extra libraries such as Leaflet), `replaces`, `genie`, and
 - `page` is `lakedash` or `artifact`; `assets/` (artifact pages only) holds flat `.js`, `.css`, image and font
   files; `status` is `live` or `draft`; `snapshot` needs `todo: true` and a `snapshots/<name>.json` path.
 - A `genie:` block names a 32-character space id per known environment, and is refused alongside `auth: app` data.
+- An `actions:` block names a dataset read as the viewer, its key column, 2 to 12 statuses, explicit `groups` and 1 to
+  8 buttons, each of which changes something.
 
 ## Environments
 

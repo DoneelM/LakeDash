@@ -21,6 +21,8 @@ LakeDash: one Databricks App hosting many dashboards under `src/dashboards/`.
 2. **SQL is read-only.** One `SELECT`/`WITH` per file, tables written as `catalog.schema.table` with the prod catalog
    name (an allowed catalog in `src/environments.yml`), filter values as `:name` parameters declared in
    `dashboard.yml`. Never create, replace or alter tables or views.
+   The only writes are dashboard actions (`actions:` in `dashboard.yml`, decision 0026), to Lakebase, never to
+   Unity Catalog; don't write any other way.
 3. **Use `kit` for filters, tiles, tables, charts, maps and CSV.** Don't hand-write another version, and don't
    load anything from another website.
 4. **Never put credentials, tokens or people's data in the repository.** `usage/` is ignored for that reason, and

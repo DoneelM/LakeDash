@@ -76,6 +76,53 @@ not cached. Genie also limits how many questions a workspace can ask per minute;
 the dashboard and the person, never the question. The questions themselves are kept by Genie, in the person's
 conversation history in the space, where the space's managers can review them with the thumbs feedback.
 
+## Dashboard actions (Lakebase)
+
+Dashboards with an `actions:` block let people record a status, owner and note per row (decision 0026). Unity
+Catalog is only read. The state is written to a Lakebase (Postgres) database, by the app's service principal, in
+the schema `lakedash`, which the app creates on first use:
+
+| Table | What it holds |
+|---|---|
+| `lakedash.item_state` | One row per environment, dashboard and row key: status, owner, latest note, version, who changed it and when |
+| `lakedash.action_log` | Every press, never updated: the button, the resulting status and owner, the note, the person and the time |
+
+**Set it up for an environment** (a person does this; agents don't deploy or grant):
+1. **One Lakebase project, one branch per environment.** For example project `lakedash`, a database `lakedash` on its
+   `production` branch, and branches `dev` and `test` made from `production` (branches are copy-on-write, so they cost
+   little until they hold data). Each branch has its own compute. Don't point two environments at one database: each
+   app runs as its own service principal, the first one to act creates and owns the `lakedash` schema, and the others
+   then can't write to it. Databricks Free Edition allows one project, which this layout fits.
+2. **Let the deployer attach it.** Whoever deploys the bundle (in CI, the deploying service principal) needs
+   **Can manage** on the Lakebase project: in the Lakebase app, the project's **Permissions**, or
+   `PATCH /api/2.0/permissions/database-projects/<project>` with that principal and `CAN_MANAGE`.
+3. **Name the branch for the environment.** In GitHub, Settings > Environments > `dev` (and `test`, `prod`) >
+   Variables, add `LAKEBASE_BRANCH` = `projects/<project>/branches/<branch>`. Add `LAKEBASE_DATABASE` only if the
+   database isn't called `lakedash` (`projects/<project>/branches/<branch>/databases/<database>`). The deploy then
+   adds the app's `postgres` resource (Can connect and create) and `LAKEBASE_ENDPOINT` to that deploy's copy of
+   `src/app.yaml`. Nothing is committed, so an environment without the variable, or a fork, deploys as before.
+   Azure DevOps, or a deploy by hand: add the same resource in `databricks.local.yml` under
+   `targets.<target>.resources.apps.portal.resources` (the list is appended to, so the SQL warehouse stays), and the
+   `LAKEBASE_ENDPOINT` entry with `valueFrom: postgres` under `env:` in `src/app.yaml`.
+4. **Deploy as usual.** Databricks creates a Postgres role for the app and grants it connect and create on the
+   database; the app reads `PGHOST`, `PGUSER`, `PGDATABASE` and `PGPORT` from the resource and generates its own
+   password (an OAuth token, renewed every 40 minutes). The first action creates the schema. Until then, and
+   wherever these settings are missing, the dashboards load with their buttons disabled.
+
+**Who can do what.** Opening the dashboard shows the saved state of the rows in that person's own result. Pressing a
+button also needs membership of `actions: groups` (and the button's `groups`). Postgres permissions don't decide
+this: the app checks it, and the app is the only writer.
+
+**Reading the tables yourself.** Grant read access in Lakebase to the people or groups who report on the actions
+(`GRANT USAGE ON SCHEMA lakedash TO ...; GRANT SELECT ON ALL TABLES IN SCHEMA lakedash TO ...`, run by the schema
+owner), or register the database in Unity Catalog and read it like any other catalog. To show action counts on a
+dashboard, read them through Unity Catalog, never from Postgres directly.
+
+**Local runs.** Set `LAKEDASH_PG_DSN` to a Postgres connection string (any Postgres, e.g. one on your laptop) before
+`scripts/run_local.*`. Tests that need Postgres use `LAKEDASH_TEST_PG_DSN` and are skipped without it.
+
+**Usage.** Each press writes an `action` usage event with the dashboard, the person and the button, never the note.
+
 ## Starting and stopping (cost)
 
 The app bills while it runs. The GitHub Actions deploy stops test after every deployment and leaves dev (`develop`)

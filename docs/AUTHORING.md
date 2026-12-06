@@ -188,6 +188,47 @@ again keeps its old width until the next redraw.
 Rules: `genie:` is refused on a dashboard with an `auth: app` dataset, because Genie answers as the viewer, who
 may not be able to read that data. The space must cover the dashboard's own views, or its numbers won't match.
 
+### Actions (optional): status, owner and notes per row
+
+A dashboard can let people act on the rows of one dataset: take a ticket, mark it resolved, add a note. The state is
+saved in Lakebase, never in Unity Catalog, which stays read-only ([decision 0026](decisions/0026-dashboard-actions-in-lakebase.md)).
+The worked example is `src/dashboards/support-worklist/`.
+
+```yaml
+actions:
+  dataset: unhappy              # the dataset whose rows people act on (read as the viewer, not auth: app)
+  key: ticket_id                # the result column that identifies a row: one row per value
+  statuses: [new, in_progress, resolved, no_action]   # every row starts in the first one
+  groups: [support-team]        # required: who may act; [] = everyone who can open the dashboard
+  buttons:                      # 1 to 8
+    take:    {label: Take it, status: in_progress, owner: me}
+    resolve: {label: Resolved, status: resolved, note: required}
+    reopen:  {label: Reopen, status: new, owner: clear, groups: [support-leads]}
+    note:    {label: Add note, note: required}
+```
+
+A button may set `status` (one of `statuses`), `owner` (`me`, `clear` or `keep`, the default) and `note` (`optional`,
+the default, `required` or `none`). A button's own `groups` narrow who may press it; they never widen `actions: groups`.
+
+On the page:
+
+```js
+const acts = dash.actions;               // null without an actions: block
+acts.item(row.ticket_id)                 // {status, owner, note, version, updated_by, updated_at}
+kit.statusTag(acts.item(key).status)     // a small status pill, e.g. for a table column
+kit.actions('#panel', key, {title})      // status, owner, note, the buttons this person may press, and history
+await acts.run('take', key, note)        // the same from your own button; rejects with a message to show
+```
+
+`dash.onData` handlers run again when the saved state changes, as for data. What the server checks on every press,
+so the page doesn't have to: the person is in the groups, the row is in **their own** result for `dataset` (so Unity
+Catalog decides which rows each person can see and act on), and nobody changed the row since the page last loaded it
+(they get "Someone else changed this just now" and the latest state). The person is recorded from their sign-in.
+
+Rules: `groups` is required; `dataset` must exist and must not be `auth: app` or `todo`; names are lowercase letters,
+digits and `_`; a button must change something. Without a Lakebase connection the page loads, the buttons are
+disabled and `dash.actions.state().status` is `off` (docs/OPERATIONS.md, "Dashboard actions").
+
 ## 5. Check it
 
 ```powershell

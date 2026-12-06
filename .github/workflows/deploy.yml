@@ -161,8 +161,14 @@ jobs:
       # (decision 0010). databricks.local.yml is not in sync.include, so it is not uploaded; src/environments.local.yml
       # is, and it is what lets the app match its DATABRICKS_HOST to this environment. A copy that has no warehouse id
       # variable keeps the values committed in databricks.yml.
+      # Dashboard actions (decision 0026): an environment with the variable LAKEBASE_BRANCH (projects/<p>/branches/<b>)
+      # also gets the app's Lakebase resource, on database <branch>/databases/lakedash unless LAKEBASE_DATABASE names
+      # another, and LAKEBASE_ENDPOINT in this deploy's copy of src/app.yaml. Without it, actions stay off there.
       - name: Write the local workspace files
         if: steps.setup.outputs.ready == 'true' && env.DATABRICKS_WAREHOUSE_ID != ''
+        env:
+          LAKEBASE_BRANCH: ${{ vars.LAKEBASE_BRANCH }}
+          LAKEBASE_DATABASE: ${{ vars.LAKEBASE_DATABASE }}
         run: |
           python - <<'PY'
           import os, re, yaml
@@ -170,6 +176,22 @@ jobs:
           bundle = {"targets": {target: {"workspace": {"host": host},
                                          "variables": {"warehouse_id": os.environ["DATABRICKS_WAREHOUSE_ID"].strip()}}}}
           app = {"environments": {target: {"host": re.sub(r"^https?://|/+$", "", host.lower())}}}
+          branch = os.environ.get("LAKEBASE_BRANCH", "").strip().strip("/")
+          if branch:
+              if not re.fullmatch(r"projects/[a-z0-9-]+/branches/[a-z0-9-]+", branch):
+                  raise SystemExit("LAKEBASE_BRANCH must look like projects/<project>/branches/<branch>")
+              database = os.environ.get("LAKEBASE_DATABASE", "").strip().strip("/") or f"{branch}/databases/lakedash"
+              if not re.fullmatch(re.escape(branch) + r"/databases/[a-z0-9-]+", database):
+                  raise SystemExit("LAKEBASE_DATABASE must be a database on LAKEBASE_BRANCH: <branch>/databases/<database>")
+              # Bundle overrides append to the app's resource list, so the SQL warehouse resource stays.
+              bundle["targets"][target]["resources"] = {"apps": {"portal": {"resources": [{"name": "postgres", "postgres": {
+                  "branch": branch, "database": database, "permission": "CAN_CONNECT_AND_CREATE"}}]}}}
+              with open("src/app.yaml", encoding="utf-8") as f:
+                  spec = yaml.safe_load(f)
+              spec["env"] = [e for e in spec.get("env", []) if e.get("name") != "LAKEBASE_ENDPOINT"] + [
+                  {"name": "LAKEBASE_ENDPOINT", "valueFrom": "postgres"}]
+              with open("src/app.yaml", "w", encoding="utf-8") as f:
+                  yaml.safe_dump(spec, f, sort_keys=False)
           for path, doc in (("databricks.local.yml", bundle), ("src/environments.local.yml", app)):
               with open(path, "w", encoding="utf-8") as f:
                   yaml.safe_dump(doc, f)

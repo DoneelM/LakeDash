@@ -119,6 +119,48 @@ def test_local_files_carry_the_workspace_and_the_app_matches_its_host(tmp_path, 
     assert settings.current_env() == "dev"
 
 
+APP_YAML = (ROOT / "src/app.yaml").read_text(encoding="utf-8")
+
+
+def test_without_a_lakebase_branch_the_app_and_bundle_have_no_lakebase(tmp_path):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src/app.yaml").write_text(APP_YAML)
+    r, _ = run("Write the local workspace files", tmp_path, LAKEBASE_BRANCH=" ")
+    assert r.returncode == 0, r.stderr
+    assert "resources" not in yaml.safe_load((tmp_path / "databricks.local.yml").read_text())["targets"]["dev"]
+    assert (tmp_path / "src/app.yaml").read_text() == APP_YAML
+
+
+def test_a_lakebase_branch_adds_the_resource_and_the_endpoint(tmp_path):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src/app.yaml").write_text(APP_YAML)
+    r, _ = run("Write the local workspace files", tmp_path, LAKEBASE_BRANCH=" projects/lakedash/branches/dev ")
+    assert r.returncode == 0 and r.stdout == "" and r.stderr == ""
+    dev = yaml.safe_load((tmp_path / "databricks.local.yml").read_text())["targets"]["dev"]
+    assert dev["resources"] == {"apps": {"portal": {"resources": [{"name": "postgres", "postgres": {
+        "branch": "projects/lakedash/branches/dev", "database": "projects/lakedash/branches/dev/databases/lakedash",
+        "permission": "CAN_CONNECT_AND_CREATE"}}]}}}
+    app = yaml.safe_load((tmp_path / "src/app.yaml").read_text())
+    assert app["command"] == yaml.safe_load(APP_YAML)["command"]
+    assert app["env"][:-1] == yaml.safe_load(APP_YAML)["env"]
+    assert app["env"][-1] == {"name": "LAKEBASE_ENDPOINT", "valueFrom": "postgres"}
+    # Running twice (a re-run job) doesn't add the variable twice.
+    run("Write the local workspace files", tmp_path, LAKEBASE_BRANCH="projects/lakedash/branches/dev")
+    assert [e["name"] for e in yaml.safe_load((tmp_path / "src/app.yaml").read_text())["env"]].count("LAKEBASE_ENDPOINT") == 1
+
+
+@pytest.mark.parametrize("env, message", [
+    ({"LAKEBASE_BRANCH": "lakedash/dev"}, "LAKEBASE_BRANCH must look like"),
+    ({"LAKEBASE_BRANCH": "projects/lakedash/branches/dev", "LAKEBASE_DATABASE": "projects/lakedash/branches/production/databases/lakedash"},
+     "LAKEBASE_DATABASE must be a database on LAKEBASE_BRANCH"),
+])
+def test_a_malformed_lakebase_setting_fails_the_deploy(tmp_path, env, message):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src/app.yaml").write_text(APP_YAML)
+    r, _ = run("Write the local workspace files", tmp_path, **env)
+    assert r.returncode != 0 and message in r.stderr
+
+
 def test_the_workspace_files_stay_out_of_git_and_dev_keeps_the_existing_app_name():
     assert "*.local.yml" in (ROOT / ".gitignore").read_text().split()
     bundle = yaml.safe_load((ROOT / "databricks.yml").read_text(encoding="utf-8"))
