@@ -44,7 +44,7 @@ works well: it has a serverless starter warehouse, Databricks Apps and the `samp
 | Sample | Reads | Shows |
 |---|---|---|
 | [City Trips](src/dashboards/city-trips/) | `samples.nyctaxi` | The flagship: the January 2016 blizzard, rush-hour speed, where trips go, airport runs |
-| [Bakery Franchises](src/dashboards/bakery-franchises/) | `samples.bakehouse` | Franchise sales, products and reviews, on a map |
+| [Bakery Franchises](src/dashboards/bakery-franchises/) | `samples.bakehouse` | Franchise sales, products and reviews, on a map, with Ask Genie |
 | [Travel Operations](src/dashboards/travel-operations/) | `samples.wanderbricks` | Executive overview, saved destinations, property drill-down, guest experience and TV view |
 | [Travel Marketplace](src/dashboards/travel-marketplace/) | `samples.wanderbricks` | Bookings, revenue and seasonality across 42 destinations, drilling down to each property on a map |
 | [Guest Experience](src/dashboards/guest-experience/) | `samples.wanderbricks` | Reviews and support chats: ratings, topics, how the guest's mood changes, agents |
@@ -52,7 +52,7 @@ works well: it has a serverless starter warehouse, Databricks Apps and the `samp
 | [World Weather](src/dashboards/world-weather/) | `samples.accuweather` | Observed weather and a 15-day forecast for 50 cities, on a temperature map |
 
 <p>
-  <img src="docs/images/bakery-franchises.jpg" width="49%" alt="Bakery Franchises in dark mode: sales KPIs and a world map of franchises sized by revenue">
+  <img src="docs/images/bakery-franchises.jpg" width="49%" alt="Bakery Franchises in dark mode: sales KPIs, a world map of franchises sized by revenue and the Ask Genie button">
   <img src="docs/images/travel-marketplace.jpg" width="49%" alt="Travel Marketplace in dark mode: booking KPIs, a world map of destinations sized by revenue and the top destinations">
 </p>
 <p>
