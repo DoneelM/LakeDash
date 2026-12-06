@@ -18,6 +18,8 @@
     },
     pct: (v, dp = 1) => (num(v) === null ? dash0 : (num(v) * 100).toFixed(dp) + '%'),
     date: (v) => { const d = v ? new Date(String(v).slice(0, 10) + 'T00:00:00') : null; return d && !isNaN(d) ? d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' }) : dash0; },
+    // A day in words, e.g. "Saturday, January 23" (en-US) or "Saturday 23 January" (en-GB), for headlines.
+    day: (v) => { const d = v ? new Date(String(v).slice(0, 10) + 'T00:00:00') : null; return d && !isNaN(d) ? d.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' }) : dash0; },
     month: (v) => { const d = v ? new Date(String(v).slice(0, 7) + '-01T00:00:00') : null; return d && !isNaN(d) ? d.toLocaleDateString(LOCALE, { month: 'short', year: 'numeric' }) : dash0; },
     text: (v) => (v === null || v === undefined || v === '' ? dash0 : String(v)),
   };
