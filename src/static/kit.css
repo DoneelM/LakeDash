@@ -231,3 +231,22 @@
 .kit-map-pin span { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; color: #fff;
   font: 700 12px var(--font-sans); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .45); }
 .kit-map-tip { font: 12px/1.45 var(--font-sans); border-radius: 0; white-space: pre-line; }
+
+/* ---- Dashboard actions (decision 0026) ---- */
+.kit-status { display: inline-block; padding: 1px 8px; font-size: 11.5px; font-weight: 700; border: 1px solid var(--color-border-line); white-space: nowrap; }
+.kit-status-start { color: var(--color-fg-muted); }
+.kit-status-mid { color: var(--color-warn); border-color: color-mix(in srgb, var(--color-warn) 45%, var(--color-border-line)); }
+.kit-status-end { color: var(--color-ok); border-color: color-mix(in srgb, var(--color-ok) 45%, var(--color-border-line)); }
+.kit-actions { display: flex; flex-direction: column; gap: 8px; }
+.kit-act-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.kit-act-title { font-size: 15px; margin-right: auto; }
+.kit-act-owner, .kit-act-meta { font-size: 12.5px; color: var(--color-fg-muted); margin: 0; }
+.kit-act-note { margin: 0; padding: 8px 10px; background: var(--color-bg); border-left: 3px solid var(--brand); white-space: pre-wrap; font-size: 13.5px; }
+.kit-act-input { width: 100%; font: 14px var(--font-sans); color: var(--color-fg); background: var(--color-bg); border: 1px solid var(--color-border-line); padding: 6px 8px; resize: vertical; border-radius: 0; }
+.kit-act-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.kit-btn:disabled { opacity: .5; cursor: not-allowed; }
+.kit-act-msg { margin: 0; min-height: 1.2em; font-size: 12.5px; color: var(--color-fg-muted); }
+.kit-act-bad { color: var(--color-bad); }
+.kit-link { font: inherit; font-size: 12.5px; color: var(--brand); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; align-self: flex-start; }
+.kit-act-history { margin: 0; padding-left: 18px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.kit-act-history q { display: block; color: var(--color-fg-muted); }

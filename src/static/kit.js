@@ -466,6 +466,79 @@
     };
   }
 
+  /* Dashboard actions (decision 0026). statusText('in_progress') -> 'In progress'; statusTag(s) -> a small pill. */
+  const statusText = (s) => { const t = String(s ?? '').replace(/_/g, ' '); return t ? t[0].toUpperCase() + t.slice(1) : dash0; };
+  function statusTag(status) {
+    const acts = window.dash && window.dash.actions;
+    const i = acts ? acts.statuses.indexOf(status) : -1;
+    const tone = i <= 0 ? 'start' : acts && i === acts.statuses.length - 1 ? 'end' : 'mid';
+    return h('span', { class: `kit-status kit-status-${tone}` }, statusText(status));
+  }
+
+  /* The action panel for one row: its status, owner and note, the buttons this person may press, a note box and the
+   * row's history. actions(el, key, {title}) draws into el; call it again after dash.onData to redraw. Returns
+   * nothing. The server checks every press: who may act, that the row is in this person's own data, and that nobody
+   * changed it in the meantime. */
+  function actions(el, key, opts = {}) {
+    el = mount(el);
+    const acts = window.dash && window.dash.actions;
+    if (!acts) { el.replaceChildren(h('div', { class: 'kit-state' }, 'This dashboard has no actions.')); return; }
+    const st = acts.state();
+    const row = acts.item(key);
+    const keep = el._kitActions && el._kitActions.key === String(key) ? el._kitActions : { key: String(key), note: '', msg: '', busy: false, history: null };
+    el._kitActions = keep;
+    const say = (text, bad) => { keep.msg = text; keep.bad = !!bad; draw(); };
+    const takesNote = acts.buttons.some((b) => b.note !== 'none' && b.allowed);
+    const off = !acts.enabled || st.status === 'error';
+    async function press(b) {
+      const note = keep.note.trim();
+      if (b.note === 'required' && !note) { say(`${b.label} needs a note.`, true); return; }
+      keep.busy = true; say('Saving…');
+      try {
+        await acts.run(b.id, key, b.note === 'none' ? null : note || null);
+        keep.note = ''; keep.history = null; keep.busy = false; say(`Saved: ${b.label}.`);
+        if (opts.onDone) opts.onDone(b);
+      } catch (e) { keep.busy = false; say(String(e.message || e), true); }
+    }
+    async function showHistory() {
+      if (keep.history) { keep.history = null; draw(); return; }
+      keep.history = 'loading'; draw();
+      try { keep.history = await acts.history(key); } catch (e) { keep.history = null; say(String(e.message || e), true); return; }
+      draw();
+    }
+    function draw() {
+      const who = row.owner ? (row.owner === acts.me ? 'You' : row.owner) : 'Nobody';
+      const head = h('div', { class: 'kit-act-head' },
+        opts.title ? h('strong', { class: 'kit-act-title' }, opts.title) : null,
+        statusTag(row.status),
+        h('span', { class: 'kit-act-owner' }, `Owner: ${who}`));
+      const when = row.updated_at ? new Date(row.updated_at).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : null;
+      const last = row.updated_by ? h('p', { class: 'kit-act-meta' }, `Last change by ${row.updated_by === acts.me ? 'you' : row.updated_by}${when ? ', ' + when : ''}`) : null;
+      const note = row.note ? h('p', { class: 'kit-act-note' }, row.note) : null;
+      let body;
+      if (!acts.enabled) body = h('p', { class: 'kit-act-meta' }, st.message || 'Actions aren’t set up in this environment yet.');
+      else if (!acts.canAct) body = h('p', { class: 'kit-act-meta' }, 'You can see this row’s status but can’t change it.');
+      else {
+        const box = takesNote ? h('textarea', { class: 'kit-act-input', rows: 2, maxlength: 2000, placeholder: 'Add a note (optional unless the button needs one)',
+          'aria-label': 'Note', oninput: (e) => { keep.note = e.target.value; } }) : null;
+        if (box) box.value = keep.note;
+        const btns = h('div', { class: 'kit-act-buttons' }, acts.buttons.filter((b) => b.allowed).map((b) =>
+          h('button', { type: 'button', class: 'kit-btn', disabled: keep.busy || off, title: b.note === 'required' ? 'Needs a note' : null, onclick: () => press(b) }, b.label)));
+        body = h('div', null, box, btns);
+      }
+      const msg = h('p', { class: 'kit-act-msg' + (keep.bad ? ' kit-act-bad' : ''), role: keep.bad ? 'alert' : 'status' }, keep.msg || (st.status === 'error' ? st.message : ''));
+      const hist = Array.isArray(keep.history) ? h('ol', { class: 'kit-act-history' }, keep.history.length ? keep.history.map((x) => h('li', null,
+        h('span', { class: 'kit-act-meta' }, new Date(x.created_at).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })),
+        ' ', `${x.actor === acts.me ? 'You' : x.actor}: ${(acts.buttons.find((b) => b.id === x.action) || { label: x.action }).label} → ${statusText(x.status)}`,
+        x.note ? h('q', null, x.note) : null)) : h('li', null, 'Nothing recorded yet.')) : keep.history === 'loading' ? h('p', { class: 'kit-act-meta' }, 'Loading history…') : null;
+      const toggle = acts.enabled && !off ? h('button', { type: 'button', class: 'kit-link', 'aria-expanded': String(Array.isArray(keep.history)), onclick: showHistory },
+        Array.isArray(keep.history) ? 'Hide history' : 'Show history') : null;
+      el.classList.add('kit-actions');
+      el.replaceChildren(...[head, note, last, body, msg, toggle, hist].filter(Boolean));  // replaceChildren would print null as text
+    }
+    draw();
+  }
+
   /* Excel download, for files people edit and print. sheets: [{name, columns: [{key, label, width, link}], rows, landscape}].
    * The portal builds the file from these rows (bold header, wrapped text, A4 landscape, fitted to one page wide). */
   async function xlsx(name, sheets) {
@@ -477,6 +550,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  window.kit = { num, fmt, h, ready, filters, tiles, table, csv, csvText, xlsx, bars, line, map, colour, isoDate, daysAgo, tip, insight, spark, numberIn };
+  window.kit = { num, fmt, h, ready, filters, tiles, table, csv, csvText, xlsx, bars, line, map, colour, isoDate, daysAgo, tip, insight, spark, numberIn,
+    actions, statusTag, statusText };
   if (typeof module !== 'undefined' && module.exports) module.exports = window.kit;  // lets Node tests require this file
 })();

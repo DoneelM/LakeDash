@@ -76,6 +76,54 @@ not cached. Genie also limits how many questions a workspace can ask per minute;
 the dashboard and the person, never the question. The questions themselves are kept by Genie, in the person's
 conversation history in the space, where the space's managers can review them with the thumbs feedback.
 
+## Dashboard actions (Lakebase)
+
+Dashboards with an `actions:` block let people record a status, owner and note per row (decision 0026). Unity
+Catalog is only read. The state is written to a Lakebase (Postgres) database, by the app's service principal, in
+the schema `lakedash`, which the app creates on first use:
+
+| Table | What it holds |
+|---|---|
+| `lakedash.item_state` | One row per environment, dashboard and row key: status, owner, latest note, version, who changed it and when |
+| `lakedash.action_log` | Every press, never updated: the button, the resulting status and owner, the note, the person and the time |
+
+**Set it up for an environment** (a person does this; agents don't deploy):
+1. Create a Lakebase project, or use an existing one, with a branch and database for the environment. One database
+   can serve dev, test and prod: every row carries its environment. Databricks Free Edition allows one project.
+2. Attach it to the app and pass the endpoint. In `resources/portal.app.yml`, under `resources:`, add:
+   ```yaml
+        - name: postgres
+          postgres:
+            branch: projects/<project>/branches/<branch>
+            database: projects/<project>/branches/<branch>/databases/<database>
+            permission: CAN_CONNECT_AND_CREATE
+   ```
+   and in `src/app.yaml`, under `env:`:
+   ```yaml
+     - name: LAKEBASE_ENDPOINT
+       valueFrom: postgres
+   ```
+   The app then gets `PGHOST`, `PGUSER`, `PGDATABASE` and `PGPORT` from the resource and generates its own password
+   (an OAuth token, renewed every 40 minutes). This is the configuration `DoneelM/machine-worklist` deploys with;
+   check it with `databricks bundle validate` before the first deploy, as the bundle syntax for Lakebase resources is
+   still changing.
+3. Deploy as usual. The first action creates the schema. Until then, and wherever these settings are missing, the
+   dashboards load, their buttons are disabled and the app log says "dashboard actions are off".
+
+**Who can do what.** Opening the dashboard shows the saved state of the rows in that person's own result. Pressing a
+button also needs membership of `actions: groups` (and the button's `groups`). Postgres permissions don't decide
+this: the app checks it, and the app is the only writer.
+
+**Reading the tables yourself.** Grant read access in Lakebase to the people or groups who report on the actions
+(`GRANT USAGE ON SCHEMA lakedash TO ...; GRANT SELECT ON ALL TABLES IN SCHEMA lakedash TO ...`, run by the schema
+owner), or register the database in Unity Catalog and read it like any other catalog. To show action counts on a
+dashboard, read them through Unity Catalog, never from Postgres directly.
+
+**Local runs.** Set `LAKEDASH_PG_DSN` to a Postgres connection string (any Postgres, e.g. one on your laptop) before
+`scripts/run_local.*`. Tests that need Postgres use `LAKEDASH_TEST_PG_DSN` and are skipped without it.
+
+**Usage.** Each press writes an `action` usage event with the dashboard, the person and the button, never the note.
+
 ## Starting and stopping (cost)
 
 The app bills while it runs. The GitHub Actions deploy stops test after every deployment and leaves dev (`develop`)
