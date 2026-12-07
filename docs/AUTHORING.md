@@ -220,7 +220,11 @@ kit.actions('#panel', key, {title})      // status, owner, note, the buttons thi
 await acts.run('take', key, note)        // the same from your own button; rejects with a message to show
 ```
 
-`dash.onData` handlers run again when the saved state changes, as for data. What the server checks on every press,
+For a `kit.table` column, copy the values onto the row as well as rendering them (`{...r, status: s.status, owner:
+s.owner || ''}`): the table sorts and its CSV exports `row[column.key]`, not what `render` draws.
+
+`dash.onData` handlers run again when the saved state changes, as for data. Refresh reloads the saved state after its
+dataset has been re-run, because the server checks presses against that cached result. What the server checks on every press,
 so the page doesn't have to: the person is in the groups, the row is in **their own** result for `dataset` (so Unity
 Catalog decides which rows each person can see and act on), and nobody changed the row since the page last loaded it
 (they get "Someone else changed this just now" and the latest state). The person is recorded from their sign-in.
