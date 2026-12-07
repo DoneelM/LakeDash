@@ -135,7 +135,6 @@
     const buttons = document.querySelectorAll('.pn-refresh');
     const targets = loaded.map(([id, s]) => [id, s.request]);
     refreshPending = true;
-    if (dash.actions) dash.actions.reload();  // saved statuses can change between refreshes too (decision 0026)
     clearTimeout(refreshStatusTimer);
     buttons.forEach((button) => { button.disabled = true; });
     if (status) status.textContent = force ? 'Refreshing…' : 'Checking sources…';
@@ -157,6 +156,9 @@
           && Number.isFinite(sourceAt) && sourceAt < s.queryStartedAt;
         return load(id, unchanged ? 'check' : 'force');
       }));
+      // Saved statuses can change between refreshes too (decision 0026). Reload them only now: the actions endpoint
+      // reads the dataset's cached result, so asking earlier would miss rows the refresh brought back.
+      if (dash.actions) dash.actions.reload();
       const counts = ['updated', 'unchanged', 'failed'].map((label) => {
         const count = results.filter((result) => result === label).length;
         return count ? `${count} ${label}` : '';
@@ -672,8 +674,9 @@
     },
     setLink(name) { history.replaceState(null, '', name ? `#${name}` : location.pathname + location.search); },
     refresh(id) {
-      if (sets[id]) load(id, 'force');
-      if (dash.actions && id === dash.actions.dataset) dash.actions.reload();
+      const done = sets[id] ? load(id, 'force') : Promise.resolve();
+      // After the re-run, as in refreshLoaded: the actions endpoint reads the cached result (decision 0026).
+      if (dash.actions && id === dash.actions.dataset) done.then(() => dash.actions.reload());
     },
     refreshChanged() { return refreshLoaded(false); },
     refreshAll() { return refreshLoaded(true); },
