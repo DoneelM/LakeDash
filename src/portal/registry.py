@@ -209,6 +209,111 @@ def parse_genie(spec, datasets: dict[str, Dataset]) -> tuple[Genie | None, list[
     return Genie(space_ids=space_ids, sample_questions=[q.strip() for q in samples], about=" ".join(about.split())), []
 
 
+ACTION_KEYS = {"dataset", "key", "statuses", "groups", "buttons"}
+BUTTON_KEYS = {"label", "status", "owner", "note", "groups"}
+ACTION_NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}$")  # status and button names
+ACTION_MAX_STATUSES = 12
+ACTION_MAX_BUTTONS = 8
+BUTTON_LABEL_MAX_LEN = 40
+OWNER_MODES = ("keep", "me", "clear")  # what a button does to who owns the row
+NOTE_MODES = ("optional", "required", "none")
+
+
+@dataclass(frozen=True)
+class Button:
+    """One button under `actions: buttons:`. It may set the status, take or clear ownership and add a note."""
+    id: str
+    label: str
+    status: str = ""  # "" = leaves the status as it is
+    owner: str = "keep"  # keep | me | clear
+    note: str = "optional"  # optional | required | none
+    groups: tuple[str, ...] = ()  # narrows actions.groups for this button; () = no extra limit
+
+
+@dataclass(frozen=True)
+class Actions:
+    """The `actions:` block of dashboard.yml (decision 0026): what people may record against the rows of one dataset.
+    State is written to Lakebase, never to Unity Catalog; a viewer can only see or change the state of rows that their
+    own query result for `dataset` contains."""
+    dataset: str
+    key: str  # result column that identifies a row
+    statuses: tuple[str, ...]  # the first is where every row starts
+    groups: tuple[str, ...]  # who may act; () = everyone who can open the dashboard
+    buttons: dict[str, Button]
+
+
+def _groups(value, where: str, errors: list[str]) -> tuple[str, ...]:
+    if not isinstance(value, list) or not all(isinstance(g, str) and g.strip() for g in value):
+        errors.append(f"{where} must be a list of workspace group names ([] = everyone who can open the dashboard)")
+        return ()
+    return tuple(g.strip() for g in value)
+
+
+def parse_actions(spec, datasets: dict[str, Dataset]) -> tuple[Actions | None, list[str]]:
+    """Validates the `actions:` block. Returns (Actions or None, errors)."""
+    if spec is None:
+        return None, []
+    if not isinstance(spec, dict):
+        return None, ["actions: must be a block with dataset, key, statuses, groups and buttons"]
+    errors = [f"actions: unknown setting {k!r} (allowed: {sorted(ACTION_KEYS)})" for k in spec if k not in ACTION_KEYS]
+    ds_id = spec.get("dataset")
+    ds = datasets.get(ds_id) if isinstance(ds_id, str) else None
+    if ds is None:
+        errors.append("actions: dataset must name a dataset declared under datasets")
+    elif ds.auth == "app":
+        errors.append(f"actions: dataset {ds_id} uses auth: app; actions need a dataset read as the viewer, so Unity "
+                      "Catalog decides which rows each person can act on")
+    elif ds.todo:
+        errors.append(f"actions: dataset {ds_id} is todo; connect it to Databricks first")
+    key = spec.get("key")
+    if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z_]\w*", key):
+        errors.append("actions: key must name the result column that identifies a row, e.g. key: ticket_id")
+        key = ""
+    statuses = spec.get("statuses")
+    if (not isinstance(statuses, list) or not 2 <= len(statuses) <= ACTION_MAX_STATUSES
+            or not all(isinstance(s, str) and ACTION_NAME_RE.match(s) for s in statuses) or len(set(statuses)) != len(statuses)):
+        errors.append(f"actions: statuses must list 2 to {ACTION_MAX_STATUSES} different names (lowercase letters, "
+                      "digits and _); the first is where every row starts")
+        statuses = []
+    if "groups" not in spec:
+        errors.append("actions: groups is required: list who may act, or [] for everyone who can open the dashboard")
+    groups = _groups(spec.get("groups"), "actions: groups", errors) if "groups" in spec else ()
+    raw_buttons = spec.get("buttons")
+    buttons: dict[str, Button] = {}
+    if not isinstance(raw_buttons, dict) or not 1 <= len(raw_buttons) <= ACTION_MAX_BUTTONS:
+        errors.append(f"actions: buttons must list 1 to {ACTION_MAX_BUTTONS} buttons, e.g. take: {{label: Take it, status: in_progress, owner: me}}")
+        raw_buttons = {}
+    for bid, b in raw_buttons.items():
+        where = f"actions: button {bid}"
+        if not isinstance(bid, str) or not ACTION_NAME_RE.match(bid):
+            errors.append(f"actions: button name {bid!r} must be lowercase letters, digits and _")
+            continue
+        if not isinstance(b, dict):
+            errors.append(f"{where} must be a block with a label")
+            continue
+        errors += [f"{where}: unknown setting {k!r} (allowed: {sorted(BUTTON_KEYS)})" for k in b if k not in BUTTON_KEYS]
+        label = b.get("label")
+        if not isinstance(label, str) or not label.strip() or len(label) > BUTTON_LABEL_MAX_LEN:
+            errors.append(f"{where}: label must be text of at most {BUTTON_LABEL_MAX_LEN} characters")
+            label = bid
+        status = b.get("status") or ""
+        if status and status not in statuses:
+            errors.append(f"{where}: status {status!r} is not one of actions: statuses")
+        owner = b.get("owner", "keep")
+        if owner not in OWNER_MODES:
+            errors.append(f"{where}: owner must be one of {list(OWNER_MODES)}")
+        note = b.get("note", "optional")
+        if note not in NOTE_MODES:
+            errors.append(f"{where}: note must be one of {list(NOTE_MODES)}")
+        if not status and owner == "keep" and note == "none":
+            errors.append(f"{where} changes nothing: give it a status, an owner or a note")
+        bgroups = _groups(b["groups"], f"{where}: groups", errors) if "groups" in b else ()
+        buttons[bid] = Button(id=bid, label=label.strip(), status=status, owner=owner, note=note, groups=bgroups)
+    if errors:
+        return None, errors
+    return Actions(dataset=ds_id, key=key, statuses=tuple(statuses), groups=groups, buttons=buttons), []
+
+
 @dataclass
 class Dashboard:
     slug: str
@@ -228,6 +333,7 @@ class Dashboard:
     replaces: str = ""
     errors: list[str] = field(default_factory=list)
     genie: Genie | None = None
+    actions: Actions | None = None  # `actions:` block (decision 0026)
     page_kind: str = "lakedash"  # `page:` lakedash (default) or artifact
     status: str = "live"  # `status:` live (default) or draft
     assets: dict[str, Path] = field(default_factory=dict)  # page: artifact only; name -> file in assets/
@@ -404,11 +510,13 @@ def load_dashboard(folder: Path, env: str | None = None, approvals: Approvals | 
             errors.append(f"libs: {lib!r} must be one of {sorted(LIBS)}")
     genie, genie_errors = parse_genie(manifest.get("genie"), datasets)
     errors += genie_errors
+    actions, action_errors = parse_actions(manifest.get("actions"), datasets)
+    errors += action_errors
     return Dashboard(
         slug=slug, title=manifest.get("title", slug), description=manifest.get("description", ""),
         owner=manifest.get("owner", ""), groups=list(manifest.get("groups") or []), order=int(manifest.get("order", 100)),
         datasets=datasets, params=params, page=page, path=folder, section=section, group=group, environments=envs, libs=libs,
-        replaces=str(manifest.get("replaces", "")), errors=errors, genie=genie,
+        replaces=str(manifest.get("replaces", "")), errors=errors, genie=genie, actions=actions,
         page_kind=page_kind if page_kind in PAGE_KINDS else "lakedash",
         status=status if status in STATUSES else "draft",  # an unreadable status is treated as the safer one
         assets=assets, warnings=warnings, unreviewed=unreviewed,
