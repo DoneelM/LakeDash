@@ -47,7 +47,11 @@
     { id: 'q', label: 'Search', type: 'search' },
   ], (v) => { filt = { ...filt, ...v }; draw(); });
 
-  const withState = (rows) => rows.map((r) => ({ ...r, _state: acts.item(r.ticket_id) }));
+  // status and owner are also top-level fields, so the table sorts by them and its CSV exports them.
+  const withState = (rows) => rows.map((r) => {
+    const s = acts.item(r.ticket_id);
+    return { ...r, _state: s, status: s.status, owner: s.owner || '' };
+  });
 
   function draw() {
     const res = dash.data('unhappy');
