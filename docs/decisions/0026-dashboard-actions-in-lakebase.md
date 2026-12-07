@@ -1,7 +1,7 @@
 # 0026. Dashboard actions: status, owner and notes per row, in Lakebase
 
 - **Status:** In progress
-- **Date:** pending (the date the main pull request merges)
+- **Date:** 2026-12-07 (merged to main in #70)
 - **Links:** feature branch `feature/dashboard-actions`
 
 ## Context
@@ -30,7 +30,8 @@ project is developed against.
   overwrite each other. Both rows change in one transaction.
 - **Requests:** `GET /api/d/<slug>/actions`, `POST /api/d/<slug>/actions/<button>`, `GET .../actions/history`. Writes
   must be JSON and same-origin. Notes are at most 2,000 characters, keys at most 200.
-- **Browser:** `dash.actions` (state, `item`, `run`, `history`) and `kit.actions` / `kit.statusTag`.
+- **Browser:** `dash.actions` (state, `item`, `run`, `history`) and `kit.actions` / `kit.statusTag`. A refresh reloads
+  the saved state only after its dataset has been re-run, since the server reads that cached result.
 - **Optional per environment.** Without a Lakebase connection (`LAKEBASE_ENDPOINT` plus the resource's `PG*`
   variables, or `LAKEDASH_PG_DSN` locally) the dashboards load with their buttons disabled.
 - **One Lakebase branch per environment, wired by the deploy.** A GitHub environment variable `LAKEBASE_BRANCH` makes
