@@ -72,3 +72,4 @@ this repository.
 | [0024](0024-usage-records-dataset-filters.md) | Usage records the filters people pick (`data` events) | In progress |
 | [0025](0025-rename-to-lakedash.md) | Rename LakeBoard to LakeDash | Accepted |
 | [0026](0026-dashboard-actions-in-lakebase.md) | Dashboard actions: status, owner and notes per row, in Lakebase | In progress |
+| [0027](0027-locked-dependencies-and-security-policy.md) | Locked dependencies, a weekly audit, a security policy and tagged releases | In progress |

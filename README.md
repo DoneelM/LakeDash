@@ -74,7 +74,8 @@ databricks auth login --host https://<your-workspace-host> --profile <cli-profil
 warehouse > Connection details; on Free Edition, the Serverless Starter Warehouse).
 
 ```bash
-pip install -r src/requirements.txt fastapi uvicorn pytest httpx
+pip install -r src/requirements.txt    # the app's pinned dependencies
+pip install -r requirements-dev.txt    # test and lint tools
 ./scripts/run_local.sh <cli-profile> <warehouse-id>
 # Windows: ./scripts/run_local.ps1 -Profile <cli-profile> -Warehouse <warehouse-id>
 ```
@@ -265,6 +266,8 @@ The cost of LakeDash: pages are HTML and JavaScript (or an AI agent writes them)
 | [docs/decisions/](docs/decisions/README.md) | Decision records: why each feature and design choice was made, and its limits |
 | [AGENTS.md](AGENTS.md) | Rules for AI coding tools (Claude Code, Codex, Cursor) working in this repo |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Proposing a change to LakeDash itself |
+| [SECURITY.md](SECURITY.md) | Reporting a vulnerability privately |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each release |
 
 ## Contributing
 

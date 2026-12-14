@@ -33,6 +33,9 @@ def current_user(request: Request) -> User:
     token = request.headers.get("x-forwarded-access-token")
     if token:
         cache_key = hashlib.sha256(token.encode("utf-8")).hexdigest()  # the whole token, never kept as is
+        # On-behalf-of: the short-lived token Databricks Apps forwards for the signed-in viewer, limited to the app's
+        # user scopes. It is not a personal access token; "pat" is only the SDK's name for "send this bearer token",
+        # and naming it stops the SDK from picking up the app's own service principal from the environment instead.
         make = lambda: WorkspaceClient(host=_host(), token=token, auth_type="pat")  # noqa: E731
     elif LOCAL_PROFILE:
         cache_key = f"profile:{LOCAL_PROFILE}"

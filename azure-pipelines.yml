@@ -56,7 +56,10 @@ stages:
       inputs:
         versionSpec: '3.11'
 
-    - script: pip install -r src/requirements.txt fastapi pytest httpx
+    # Two commands: pip checks hashes for everything named alongside the lockfile (decision 0027).
+    - script: |
+        pip install -r src/requirements.txt
+        pip install -r requirements-dev.txt
       displayName: Install
 
     # Includes the reviewed-page and shared-SQL approvals (src/reviewed_pages.yml, src/shared_cache.yml).
