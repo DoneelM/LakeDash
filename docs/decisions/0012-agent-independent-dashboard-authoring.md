@@ -1,6 +1,7 @@
 # 0012. Agent-independent dashboard authoring
 
-- **Status:** In progress
+- **Status:** Accepted
+- **Date:** 2026-11-17
 
 ## Context
 

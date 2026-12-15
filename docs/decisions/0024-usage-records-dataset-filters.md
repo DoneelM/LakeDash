@@ -1,7 +1,7 @@
 # 0024. Usage records the filters people pick (`data` events)
 
-- **Status:** In progress
-- **Date:** 2026-12-02 (proposal on `feature/usage-filters`)
+- **Status:** Accepted
+- **Date:** 2026-12-02
 - **Links:** pull request "Usage records dataset filters"
 
 ## Context

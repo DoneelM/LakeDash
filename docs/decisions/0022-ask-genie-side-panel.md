@@ -1,7 +1,7 @@
 # 0022. Ask Genie: a button at the bottom right and a side panel that doesn't cover the dashboard
 
-- **Status:** In progress
-- **Date:** 2026-12-02 (proposal on `feature/genie-side-panel`)
+- **Status:** Accepted
+- **Date:** 2026-12-02
 - **Links:** pull request "Ask Genie side panel"
 
 ## Context
