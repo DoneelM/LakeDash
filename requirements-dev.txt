@@ -1,0 +1,7 @@
+# Test and lint tools. Never installed in the app. Install them after the app's lockfile, in a second command,
+# because pip checks hashes for everything named in the same command as src/requirements.txt:
+#   pip install -r src/requirements.txt
+#   pip install -r requirements-dev.txt
+pytest==9.1.1
+httpx==0.28.1
+ruff==0.17.6

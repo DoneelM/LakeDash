@@ -164,6 +164,7 @@ same logo with `{{LOGO}}`. `locale:` sets how numbers and dates are written.
 | What SQL can read | Read-only statements, and only catalogs on the allow-list |
 | Runaway queries | Stopped after 10 minutes; results capped at 500,000 rows |
 | Ask Genie | Always called with the viewer's token, after the same dashboard `groups` check; not offered on dashboards with `auth: app` data. Questions and answers are shown as text only |
+| Dependencies | Locked to exact versions with hashes, web server included (`src/requirements.txt`), and audited weekly for published vulnerabilities ([OPERATIONS.md](OPERATIONS.md#dependencies), decision 0027) |
 | Secrets | None in the repo. The app SP credentials and user tokens are injected by the platform and never logged |
 
 Row-level security that a Power BI model enforced with roles belongs in Unity Catalog as a row filter on the

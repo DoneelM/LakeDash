@@ -36,6 +36,24 @@ Because the same branch is merged three times, each environment gets identical c
 cherry-picking. A merge only applies that branch's own changes, so other people's unfinished work on `develop`
 never rides along to test or prod.
 
+## Tagging a release
+
+A release is a git tag on `main`. It gives a deployed copy a name, so "which version are you on" has an answer, and
+it is what a copy of LakeDash should pin to instead of following `main`.
+
+After the pull request into `main` has merged and the prod deploy is reviewed:
+
+1. In `CHANGELOG.md`, rename "Unreleased" to the new version and date, and start an empty "Unreleased" above it.
+   That edit goes through the usual three pull requests, or rides with the next change.
+2. Tag the merge commit on `main` and push the tag:
+   ```bash
+   git fetch origin main
+   git tag -a v1.0.0 origin/main -m "LakeDash 1.0.0"
+   git push origin v1.0.0
+   ```
+
+Tags are never moved or deleted. A fix is a new tag.
+
 ## Rules
 
 - **Never merge `develop` into a feature branch.** If the PR into `develop` conflicts, create

@@ -1,0 +1,16 @@
+# What the app needs, as ranges. People edit this file; src/requirements.txt is the lockfile compiled from it
+# (exact versions and hashes), and is what Databricks Apps installs. To change or update a dependency:
+#   uv pip compile src/requirements.in --universal --python-version 3.11 --generate-hashes -o src/requirements.txt
+# Add --upgrade to move every pin to its newest release. See docs/OPERATIONS.md "Dependencies".
+
+# The web server. Databricks Apps pre-installs older versions of both; listing them here makes the app, the tests
+# and the dependency audit all use the same ones (decision 0027).
+fastapi>=0.115
+uvicorn[standard]>=0.30
+
+# query_tags on execute_statement needs >=0.86 (decision 0023); the existing minimum is higher
+databricks-sdk>=0.115
+pyyaml>=6
+tzdata>=2024.1
+openpyxl>=3.1
+psycopg[binary]>=3.2   # dashboard actions in Lakebase (decision 0026); only connects where it is set up

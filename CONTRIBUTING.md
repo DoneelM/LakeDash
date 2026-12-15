@@ -8,6 +8,7 @@ Thanks for helping. Bug reports, docs fixes, new sample dashboards and framework
 - **Bigger changes** (a new feature, a change to `dashboard.yml` or the `dash` API): open an issue first, so we can
   agree the approach before you write the code.
 - **Security problems:** don't open a public issue. Use GitHub's "Report a vulnerability" on the Security tab.
+  [SECURITY.md](SECURITY.md) says what to include and what to expect.
 
 ## Making a change
 
@@ -16,7 +17,8 @@ Thanks for helping. Bug reports, docs fixes, new sample dashboards and framework
 3. Run the checks. They need no Databricks workspace:
 
    ```bash
-   python -m pip install -r src/requirements.txt fastapi uvicorn pytest httpx ruff
+   python -m pip install -r src/requirements.txt
+   python -m pip install -r requirements-dev.txt
    ruff check
    python -m pytest -q
    PORTAL_ENV=dev python -m pytest -q
@@ -27,7 +29,8 @@ Thanks for helping. Bug reports, docs fixes, new sample dashboards and framework
    Optional browser smoke test (stubbed data, no workspace):
 
    ```bash
-   python -m pip install -r src/requirements.txt fastapi uvicorn pytest httpx playwright
+   python -m pip install -r src/requirements.txt
+   python -m pip install -r requirements-dev.txt playwright
    python -m playwright install --with-deps chromium
    python -m pytest e2e -q
    ```

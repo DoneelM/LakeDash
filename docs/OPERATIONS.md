@@ -461,6 +461,54 @@ rule. It reports its health request's HTTP duration. Use the Insights UI for the
 the dashboard smoke test for user-facing latency. See [Databricks security scanning](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/security-scanning)
 and [Databricks Apps monitoring](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/monitor).
 
+## Dependencies
+
+The app's Python packages are locked (decision 0027). Two files:
+
+| File | What it is | Who edits it |
+|---|---|---|
+| `src/requirements.in` | What the app needs, as ranges (`fastapi>=0.115`) | People |
+| `src/requirements.txt` | The lockfile: every package, including the ones pulled in by others, at an exact version with its hashes. This is what Databricks Apps installs | `uv`, never by hand |
+
+The lockfile includes the web server (FastAPI, Starlette, Uvicorn). Databricks Apps pre-installs its own, older
+versions of those; because the lockfile names them, the deployed app runs the same versions the tests ran on.
+
+**Add or change a package:** edit `src/requirements.in`, then recompile:
+
+```bash
+uv pip compile src/requirements.in --universal --python-version 3.11 --generate-hashes -o src/requirements.txt
+```
+
+`--universal` makes one lockfile that installs on Linux, macOS and Windows. Packages already in the lockfile keep
+their versions; only what you changed moves.
+
+**Update everything** (do this when the weekly audit fails, or every month or two): the same command with
+`--upgrade`. To move one package only, use `--upgrade-package <name>`.
+
+After either, install and run the checks before opening the pull request:
+
+```bash
+pip install -r src/requirements.txt
+pip install -r requirements-dev.txt
+python scripts/check.py --static
+python -m pytest -q
+```
+
+The two `pip install` commands must stay separate. pip checks hashes for everything named in the same command as
+the lockfile, so `pip install -r src/requirements.txt pytest` fails.
+
+**The weekly audit** (`.github/workflows/audit.yml`, "dependency audit" in the Actions tab) compares the lockfile
+with published vulnerabilities every Sunday and on any pull request that changes the dependency files. GitHub
+emails the repository owner when the scheduled run fails. The fix is nearly always `--upgrade-package <name>` for
+the package it names. Run it by hand from the Actions tab with "Run workflow", or locally:
+
+```bash
+pip install pip-audit
+pip-audit -r src/requirements.txt --require-hashes --disable-pip
+```
+
+`requirements-dev.txt` holds the test and lint tools at exact versions. They are never installed in the app.
+
 ## When something goes wrong
 
 | Symptom | Likely cause |
@@ -470,6 +518,7 @@ and [Databricks Apps monitoring](https://docs.databricks.com/aws/en/dev-tools/da
 | A dashboard is missing from the navigation | The person isn't in its `groups`, it is switched off for this environment, or it failed validation (`/api/health`) |
 | App fails to start: `DATABRICKS_HOST=... matches no host` | The workspace host doesn't match `environments:` in `src/environments.yml`. Fix the host or set `PORTAL_ENV` |
 | App fails to start: `DATABRICKS_HOST is empty in a deployed app` | The deployed app has no `DATABRICKS_HOST`. Set it, or set `PORTAL_ENV`. Local runs with no host still default to prod |
+| Deployment fails installing packages: `THESE PACKAGES DO NOT MATCH THE HASHES` or `all requirements must have their versions pinned` | `src/requirements.txt` was edited by hand, or a package was added to it instead of to `src/requirements.in`. Recompile it (see [Dependencies](#dependencies)) |
 | Map tiles don't appear | The network blocks `tile.openstreetmap.org`. The points still plot |
 | Deployment fails on "Run every dataset" | A view the SQL uses doesn't exist in that environment's catalog yet, or the deploying service principal can't read it |
 | First load of a page is slow | The cache was empty (after a deployment, restart or a scheduled stop), the warehouse was busy, or the views are slow. See [How data refreshes](#how-data-refreshes). Use `cache: shared` with `warm:` if everyone sees the same data, raise `cache_ttl`, or build a pre-aggregated table |
