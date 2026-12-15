@@ -1,0 +1,33 @@
+# Checks the app's pinned dependencies (src/requirements.txt) against published vulnerabilities (decision 0027).
+# Runs weekly, on demand, and on any pull request that changes the dependency files. It needs no secrets and never
+# touches a workspace. A failed weekly run is the signal to update the lockfile: docs/OPERATIONS.md "Dependencies".
+name: dependency audit
+
+on:
+  schedule:
+    - cron: "17 18 * * 0"   # Sundays 18:17 UTC
+  pull_request:
+    branches: [develop, release, main]
+    paths:
+      - src/requirements.in
+      - src/requirements.txt
+      - .github/workflows/audit.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Known vulnerabilities in the lockfile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"   # the Python version Databricks Apps uses
+      - run: pip install pip-audit==2.10.1
+      # --disable-pip: read the pins and hashes as written instead of resolving them again.
+      - run: pip-audit -r src/requirements.txt --require-hashes --disable-pip
