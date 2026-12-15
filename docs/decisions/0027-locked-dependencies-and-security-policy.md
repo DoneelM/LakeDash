@@ -1,7 +1,7 @@
 # 0027. Locked dependencies, a weekly audit, a security policy and tagged releases
 
 - **Status:** Accepted
-- **Date:** 2026-12-14 (proposal on `feature/locked-dependencies`)
+- **Date:** 2026-12-14
 - **Links:** Databricks partner guide, [Building Databricks Apps for Marketplace](https://databrickslabs.github.io/partner-architecture/databricks-apps/marketplace-apps),
   used here as a public checklist for an app that other organisations install
 

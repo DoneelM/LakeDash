@@ -1,6 +1,6 @@
 # 0026. Dashboard actions: status, owner and notes per row, in Lakebase
 
-- **Status:** In progress
+- **Status:** Accepted
 - **Date:** 2026-12-07 (merged to main in #70)
 - **Links:** feature branch `feature/dashboard-actions`
 
@@ -61,9 +61,15 @@ project is developed against.
 - **No undo or delete.** Reopen is the way back; the log keeps everything.
 - **Verified on dev only.** The first deploy with `LAKEBASE_BRANCH` set (6 December 2026) attached the resource,
   Databricks created the app's Postgres role, and a press from the page saved. Test and prod are untested until they
-  are promoted with their own branch variables.
+  are promoted with their own branch variables. (Promoted since: see the update of 2026-12-15 below.)
 - **The deployer needs Can manage on the Lakebase project** to attach it to the app, which is more than deploying
   needs elsewhere. Grant it on the one project only.
+
+## Update 2026-12-15: promoted to test and prod
+The feature reached test on 6 December 2026 and prod on 7 December 2026, each with its own `LAKEBASE_BRANCH`
+variable set, and both deploys finished with the app started. The first prod deploy failed because the variable
+named a branch that does not exist; with the name corrected, the re-run succeeded. Still not recorded here: a
+press from the page that saved on test or on prod. Dev is the only environment where that was watched.
 
 ## Alternatives considered
 - **Write to Delta tables in Unity Catalog.** Keeps one governance model, but every press would be a warehouse
