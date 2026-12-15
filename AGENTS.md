@@ -62,6 +62,7 @@ skills and instruction files should link to the shared workflow rather than dupl
 | Import a Claude dashboard artifact | Skill `import-claude-dashboard`: `python scripts/import_artifact.py --bundle <dir> --slug <slug> --blobs <dir>`, then `python scripts/compare_snapshot.py --slug <slug> --dataset <id> --profile <p> --warehouse <id>` |
 | Run locally | `./scripts/run_local.sh <cli-profile> <warehouse-id> [dev\|test\|prod]` or `./scripts/run_local.ps1 -Profile <p> -Warehouse <id> [-Env prod]` |
 | Static checks | `python scripts/check.py --static; python -m pytest -q` |
+| Add or update a Python package | Edit `src/requirements.in`, then `uv pip compile src/requirements.in --universal --python-version 3.11 --generate-hashes -o src/requirements.txt` (never edit the lockfile by hand; `docs/OPERATIONS.md` "Dependencies") |
 | Run every query (LIMIT 0) | `python scripts/check.py --env dev --profile <profile> --warehouse <id>` |
 | Record a data-team review (a person, after reading the page and shared SQL) | `python scripts/approve.py <slug> --write` |
 | Show app grants | `python scripts/grant_app_access.py --env <env> --profile <profile> --warehouse <id>` (prints; `--apply` is for a person) |
