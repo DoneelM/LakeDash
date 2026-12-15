@@ -1,7 +1,7 @@
 # 0023. Query review: tag every statement and report dataset performance from query history
 
-- **Status:** In progress
-- **Date:** 2026-12-02 (proposal on `feature/query-review`)
+- **Status:** Accepted
+- **Date:** 2026-12-02
 - **Links:** pull request "Query tags and query review"
 
 ## Context

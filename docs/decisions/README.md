@@ -14,7 +14,7 @@ Copy this into `NNNN-kebab-title.md`, using the next free number.
 # NNNN. Title
 
 - **Status:** Accepted | Superseded by NNNN | In progress
-- **Date:** YYYY-MM-DD (the date the main pull request merged)
+- **Date:** YYYY-MM-DD (the date the decision was made, normally the day its pull request was opened)
 - **Links:** issue and pull requests, if any
 
 ## Context
@@ -41,6 +41,10 @@ Docs sections, files, pull requests.
 
 Keep it to about a page. Plain English, short sentences.
 
+Write "Accepted" in the pull request. The record takes effect when that pull request reaches `main`, so it needs no
+edit after the merge. Use "In progress" only for a decision with work still to build, and say in the record what is
+outstanding. Records dated before 15 December 2026 may carry the date their pull request merged into `main`.
+
 ## Index
 
 Numbers are never reused. Gaps in the sequence are records that were specific to one deployment and are not part of
@@ -57,7 +61,7 @@ this repository.
 | [0009](0009-data-freshness-label.md) | Data freshness label | Accepted |
 | [0010](0010-local-overrides-for-workspace-details.md) | Workspace details in gitignored local files | Accepted |
 | [0011](0011-claude-dashboard-artifacts.md) | Claude Dashboard artifacts run as-is | Accepted |
-| [0012](0012-agent-independent-dashboard-authoring.md) | Agent-independent dashboard authoring | In progress |
+| [0012](0012-agent-independent-dashboard-authoring.md) | Agent-independent dashboard authoring | Accepted |
 | [0013](0013-platform-reliability.md) | Shared access, warm policy and honest freshness | Accepted |
 | [0014](0014-travel-operations-showcase.md) | Travel Operations personal showcase | Accepted |
 | [0015](0015-review-deployed-apps.md) | Review deployed apps | Accepted |
@@ -67,9 +71,9 @@ this repository.
 | [0019](0019-fail-closed-host-resolution.md) | Fail closed when the workspace host is unmatched or, in a deployed app, empty | Accepted |
 | [0020](0020-deploy-updates-an-existing-app.md) | Deploy updates an app that already exists | Accepted |
 | [0021](0021-kit-motion-and-city-trips-flagship.md) | Dashboards that lead with a finding: kit upgrade, City Trips flagship, TPC-H samples removed | Accepted |
-| [0022](0022-ask-genie-side-panel.md) | Ask Genie: a button at the bottom right and a side panel that doesn't cover the dashboard | In progress |
-| [0023](0023-query-review.md) | Query review: tag every statement and report dataset performance from query history | In progress |
-| [0024](0024-usage-records-dataset-filters.md) | Usage records the filters people pick (`data` events) | In progress |
+| [0022](0022-ask-genie-side-panel.md) | Ask Genie: a button at the bottom right and a side panel that doesn't cover the dashboard | Accepted |
+| [0023](0023-query-review.md) | Query review: tag every statement and report dataset performance from query history | Accepted |
+| [0024](0024-usage-records-dataset-filters.md) | Usage records the filters people pick (`data` events) | Accepted |
 | [0025](0025-rename-to-lakedash.md) | Rename LakeBoard to LakeDash | Accepted |
-| [0026](0026-dashboard-actions-in-lakebase.md) | Dashboard actions: status, owner and notes per row, in Lakebase | In progress |
-| [0027](0027-locked-dependencies-and-security-policy.md) | Locked dependencies, a weekly audit, a security policy and tagged releases | In progress |
+| [0026](0026-dashboard-actions-in-lakebase.md) | Dashboard actions: status, owner and notes per row, in Lakebase | Accepted |
+| [0027](0027-locked-dependencies-and-security-policy.md) | Locked dependencies, a weekly audit, a security policy and tagged releases | Accepted |
