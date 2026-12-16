@@ -9,6 +9,12 @@ second for new features, the third for fixes.
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.0.0 (2026-12-16)
+
+The first tagged release.
+
 ### Security
 - The app's dependencies are locked to exact versions with hashes (`src/requirements.txt`, compiled from
   `src/requirements.in`). The lock includes the web server (FastAPI, Starlette, Uvicorn). Until now the app ran on
@@ -21,6 +27,10 @@ second for new features, the third for fixes.
 ### Changed
 - Installing for development is now two commands: `pip install -r src/requirements.txt`, then
   `pip install -r requirements-dev.txt` (test and lint tools, exact versions).
+- Decision records are written "Accepted" in their pull request and dated the day the decision was made
+  (`docs/decisions/README.md`).
+- Troubleshooting: what to check when Databricks stops the app's compute or the warehouse refuses every statement
+  (docs/OPERATIONS.md "When something goes wrong").
 
 ### Upgrade notes
 - The first deploy after this change replaces the runtime's pre-installed FastAPI, Starlette and Uvicorn with the
